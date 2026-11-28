@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- imagelab:entry -->
+<title>针织文字 · ImageLAB</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../assets/backlink.css">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="../../assets/workspace.css">
+<script type="module" src="./main.js"></script>
+</head>
+<body>
+<a class="il-back" href="../../index.html">← 返回首页</a>
+<header><h1>针织文字 <span>文字，织成一块布。</span></h1><button id="export" disabled>下载 PNG</button></header>
+<main>
+  <section class="preview" aria-label="针织预览"><canvas id="knit-canvas" width="1200" height="1500" aria-label="当前针织文字画面"></canvas><div class="preview-footer"><span>1200 × 1500 · 文字在本地处理</span><span id="render-status" role="status">正在准备针脚…</span></div></section>
+  <aside data-catscope aria-label="针织设置">
+    <div class="il-catnav" data-catnav role="tablist" aria-label="参数分类">
+      <button class="il-cat" id="tab-text" data-cat="text" role="tab" aria-selected="true" aria-controls="panel-text">文字</button>
+      <button class="il-cat" id="tab-yarn" data-cat="yarn" role="tab" aria-selected="false" aria-controls="panel-yarn" tabindex="-1">毛线</button>
+      <button class="il-cat" id="tab-output" data-cat="output" role="tab" aria-selected="false" aria-controls="panel-output" tabindex="-1">输出</button>
+    </div>
+    <section id="panel-text" data-catpanel="text" role="tabpanel" aria-labelledby="tab-text">
+      <label for="text">输入文字</label><textarea id="text" rows="6" maxlength="240" spellcheck="false">Words
+should be
+made of
+something</textarea>
+      <div class="actions"><button id="sample-en">英文示例</button><button id="sample-zh">中文示例</button></div>
+      <label for="font">字形</label><select id="font"><option value="sans">黑体</option><option value="serif">衬线</option></select>
+      <label for="font-size">文字大小 <output id="font-size-out">164</output></label><input id="font-size" type="range" min="70" max="260" value="164">
+      <label for="align">对齐</label><select id="align"><option value="center">居中</option><option value="left">左对齐</option><option value="right">右对齐</option></select>
+      <p class="hint">支持中英文与换行。过长的文字会自动换行并缩小；细笔画在粗针脚下会丢失，试试减小针脚。</p>
+    </section>
+    <section id="panel-yarn" data-catpanel="yarn" role="tabpanel" aria-labelledby="tab-yarn" hidden>
+      <label for="stitch">针脚大小 <output id="stitch-out">12</output></label><input id="stitch" type="range" min="6" max="24" step="1" value="12">
+      <label for="palette">毛线配色</label><select id="palette"><option value="confetti">彩色毛线</option><option value="ocean">海蓝</option><option value="warm">暖红</option><option value="mono">单色</option></select>
+      <div class="color-row"><label for="yarn-color">单色毛线</label><input id="yarn-color" type="color" value="#295c9c"></div>
+      <div class="color-row"><label for="fabric">底布颜色</label><input id="fabric" type="color" value="#e9e4d6"></div>
+      <label for="relief">针脚立体感 <output id="relief-out">75%</output></label><input id="relief" type="range" min="0" max="100" value="75">
+      <label for="strands">垂线数量 <output id="strands-out">4</output></label><input id="strands" type="range" min="0" max="8" value="4">
+      <button id="randomize">换一组配色位置</button><p class="hint">垂线为装饰曲线，不模拟真实织线和拆线。</p>
+    </section>
+    <section id="panel-output" data-catpanel="output" role="tabpanel" aria-labelledby="tab-output" hidden>
+      <label for="export-scale">图片尺寸</label><select id="export-scale"><option value="1">1200 × 1500</option><option value="2">2400 × 3000</option></select>
+      <p class="hint">下载完整画面，包含底布和当前配色。导出不会改变文字、排版或随机结果。</p>
+      <p class="hint">针脚素材：CJT-Jackton / URP Knitwear（CC0）。本工具复用针脚贴图，采用平面合成；不含 Unity 的三维光照。</p>
+    </section>
+  </aside>
+</main>
+</body>
+</html>

@@ -408,8 +408,8 @@ const externalEntries = entries.filter((e) => e.external);
 
 ok("首页清单非空", entries.length > 0, `${entries.length} 个入口`);
 ok(
-  "入口总数为 18（13 内置 + 5 外部）",
-  entries.length === 18 && builtinEntries.length === 13 && externalEntries.length === 5,
+  "入口总数为 19（14 内置 + 5 外部）",
+  entries.length === 19 && builtinEntries.length === 14 && externalEntries.length === 5,
   `总 ${entries.length}：内置 ${builtinEntries.length}，外部 ${externalEntries.length}`
 );
 ok(

@@ -108,6 +108,16 @@ window.IMAGELAB_TOOLS = [
     keywords: "纹理 图案 无缝 点阵 曲线 pattern seamless",
   },
   {
+    id: "knit-text",
+    name: "针织文字",
+    en: "Knit Text",
+    cat: "字符与文字",
+    href: "tools/knit-text/index.html",
+    cover: "assets/covers/knit-text.png",
+    coverQuery: "20261021-mvp",
+    keywords: "针织 缝纫 缝纫文字 毛线 文字 中文 编织 knit yarn textile",
+  },
+  {
     id: "mixed-type",
     name: "文字混排",
     en: "Mixed Type",

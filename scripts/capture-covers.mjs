@@ -95,6 +95,14 @@ async function shrink(page, bytes, maxW = 1280) {
  *  - canvas:    退路：只截真实预览画布，绝不截节点编辑器 UI
  */
 const TARGETS = {
+  "knit-text": {
+    path: "/tools/knit-text/index.html",
+    async setup(page) {
+      await page.waitForFunction(() => window.imagelab?.ready, { timeout: 15000 });
+    },
+    export: "#export",
+    canvas: "#knit-canvas"
+  },
   texture: {
     path: "/tools/texture/index.html",
     async setup(page) {

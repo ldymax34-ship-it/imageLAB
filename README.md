@@ -2,14 +2,14 @@
 
 名称拼写固定为 **ImageLAB**（首字母 `I` 大写、`mage` 小写、`LAB` 大写）。
 
-生成纹理、处理图片、探索材质。调好参数，直接出图。13 个内置工具在本地处理素材、不上传。
+生成纹理、处理图片、探索材质。调好参数，直接出图。14 个内置工具在本地处理素材、不上传。
 
 一个**纯静态、纯前端**的图像设计工具箱：首页 `index.html` + `tools/<id>/` 下的独立工具网页。
 内置工具只在本地浏览器里处理素材，不上传；没有数据库、没有账号、没有服务端渲染、也没有运行时远程模型或 API。
 首页另登记 **5 个外部网站入口，只做跳转**（外部网站内容由对方提供，本项目不部署、不复制源码 / 字体 / 素材、
 不 iframe、不引入运行时外部请求；其中 4 个有验收方从公开官网当前页面截取、保存进本仓库的本地 PNG 缩略图，
 运行时只从 `assets/covers/` 加载；`字符抖动海报` 因上游无许可证据、不截取素材，走中性文字占位），
-因此「素材不上传」只适用于 13 个内置工具，不构成对第三方网站的保证。
+因此「素材不上传」只适用于 14 个内置工具，不构成对第三方网站的保证。
 
 ## 快速开始
 
@@ -36,7 +36,7 @@ macOS 用户可以直接双击 **`启动图像实验室.command`**：会自动�
 > 卡片行距 56–88px，工具区上下留白 72–120px，区块标题是小字号 + 0.2em 字距的标签（压得住卡片名）。
 > 页面文案只保留必要信息：卡片只有「封面 / 名称 / 分类 / 入口」四段，
 > `assets/tools.js` 也据此不再登记 desc / note / span（keywords 只服务搜索）。
-> 首页回归：18 个入口（13 个内置 + 5 个外部）、12 张内置真实封面 + 1 张已登记待生成封面（`fui-scatter`，首页显示中性占位）、全部内置入口 HTTP 200、
+> 首页回归：19 个入口（14 个内置 + 5 个外部）、13 张内置真实封面 + 1 张已登记待生成封面（`fui-scatter`，首页显示中性占位）、全部内置入口 HTTP 200、
 > 4 个外链卡片都有本地加载成功的官网缩略图（cover URL 必须是站内 `assets/covers`，不是远程 URL）、另 1 个外链（`字符抖动海报`）无授权封面、走中性文字占位、
 > bayer 搜索、分类、1440 与 390 宽无横向溢出、body 纯白、1440/1920/2560/390 四档每行个数、
 > 首屏「只有字标」+ 字标尺寸 + 上下留白定量（96–150 / 84–140px，首屏 240–420px）；
@@ -60,7 +60,7 @@ macOS 用户可以直接双击 **`启动图像实验室.command`**：会自动�
 | `tools/ascii-motion/` | 动态字符画 | `tools/ascii-motion/index.html` | Three 预设 / 本地文字 / 图片以复用 Canvas 字符渲染；自定义字符集与动效 | PNG（当前帧） | 已通过浏览器验收（25 项） |
 | `tools/fui-scatter/` | 矢量图层散布 | `tools/fui-scatter/index.html`（静态整合副本；**界面文案已汉化，不是上游逐字节副本**；`npm run build` 后随静态目录复制） | 上游 FUI Scatter 整合（代码 MIT / 素材 CC BY 4.0；界面文案已汉化）：SVG 图层组合生成器（随机散布 / 镜像 X / 镜像 Y / 双镜像 / 万花筒 / 网格；逐层种子与位置 / 选择 / 尺寸 / 不透明度 / 旋转 / 颜色的独立偏移；尺寸与不透明度各为一条双端区间；纯色或双色渐变取样；逐对象与整幅可加法 / 正片叠底混合；Bloom / 色差 / 颗粒 / CRT 后期），内置 b1 / y2k / fui / uav 本地矢量素材库 | PNG（1× / 2× / 4×，从矢量源按导出分辨率重新渲染，含当前后期效果）+ 可移植 `.scatter.json` 构图预设 | 待 Codex 浏览器验收 |
 
-首页登记全部 13 个内置入口（含 `tools/psychos` 与 `tools/fui-scatter`）。此前的 **310/310 浏览器验收** 与 9 页主题审计是本轮改动前的历史基线；本批已由 Codex 独立复验通过：其余 11 份规格合计 **365 项断言**通过，`wave-grid` **11/11**、`ascii-motion` **25/25**，0 浏览器错误；首页白底、12 个工具黑色外壳与唯一左上返回在桌面 1440 / 390 宽通过。画布、源图片、纹理图案、材质与封面保留各自的颜色。静态检查、单元测试与构建以本轮实际结果为准。
+首页登记全部 14 个内置入口（含 `tools/psychos` 与 `tools/fui-scatter`）。此前的 **310/310 浏览器验收** 与 9 页主题审计是本轮改动前的历史基线；本批已由 Codex 独立复验通过：其余 11 份规格合计 **365 项断言**通过，`wave-grid` **11/11**、`ascii-motion` **25/25**，0 浏览器错误；首页白底、12 个工具黑色外壳与唯一左上返回在桌面 1440 / 390 宽通过。画布、源图片、纹理图案、材质与封面保留各自的颜色。静态检查、单元测试与构建以本轮实际结果为准。
 
 ### 工具工作台 UI（2026-10-14，用户专项授权；Codex 真实 Chrome 已验收通过）
 
@@ -183,11 +183,11 @@ Canvas 2D / `Intl.Segmenter` / `FontFaceSet` / `window.queryLocalFonts`，不复
 自己的机器上自行确认。三条封面路径已登记，并已由 Codex 用真实导出入库，占位图不伪造效果图。
 
 `public/assets/covers/*.png` 是首页运行时唯一加载的封面来源（**全部为仓库本地图片**，共 16 张文件；
-13 条内置登记路径中 12 张已有文件，`fui-scatter` 为已登记待生成，另有 4 张外链缩略图；
+14 条内置登记路径中 13 张已有文件，`fui-scatter` 为已登记待生成，另有 4 张外链缩略图；
 第 5 个外链 `auto-dither-journal-poster` 无授权封面、不登记 cover，走中性文字占位；
 4 张外链缩略图已由 Codex 在真实浏览器抓取完成并目视确认）：
 
-- **12 张内置工具封面 + 1 张已登记待生成（`fui-scatter`）**：真实工具 PNG 导出（互不相同，实际内容已核验），由
+- **13 张内置工具封面 + 1 张已登记待生成（`fui-scatter`）**：真实工具 PNG 导出（互不相同，实际内容已核验），由
   `IMAGELAB_BROWSER_TESTS=on node scripts/capture-covers.mjs` 生成（先服务构建产物 `dist/`；
   优先取工具真实导出，退路只截真实预览画布，不截节点编辑器 UI；每个工具使用独立临时下载目录，
   只等待本次导出结果）。本批已按当前 DOM / 分类结构刷新全部 12 张（含双页签 `extrude3d` 的
@@ -267,7 +267,7 @@ PNG 尺寸；GPU 工具断言 WebGL2 / WebGPU 真实可用）；SVG立体由 Cod
 ```bash
 IMAGELAB_BROWSER_TESTS=on npm run smoke                      # 顺序跑全部工具，只启动一个 Chrome
 IMAGELAB_BROWSER_TESTS=on npm run smoke -- texture home      # 只跑指定工具
-IMAGELAB_BROWSER_TESTS=on node scripts/capture-covers.mjs             # 刷新内置工具封面（13 条登记；含待生成的 fui-scatter）
+IMAGELAB_BROWSER_TESTS=on node scripts/capture-covers.mjs             # 刷新内置工具封面（14 条登记；含待生成的 fui-scatter）
 IMAGELAB_BROWSER_TESTS=on node scripts/capture-external-covers.mjs    # 抓取 4 张外链官网本地缩略图（固定官网、当前视口；只覆盖 4 个有预览的外链）
 IMAGELAB_BROWSER_TESTS=on SMOKE_HEADFUL=1 npm run smoke      # 需要看到窗口时
 CHROME_PATH=/path/to/chrome npm run smoke
@@ -482,3 +482,11 @@ Node 侧不受影响：`npm run build`、`npm test`（纹理间 4 套 Node 测�
   `auto-dither-journal-poster`，因此脚本跑完不等于 5 个外链封面齐备。
 - 本轮只改文档与上述一处缓存标记；未运行浏览器、未运行 `npm run build`、未提交 / 未合并 / 未 push，
   既有未提交改动与 `03_WORKSPACE/` 保持原样。
+
+### 2026-10-21 · 针织文字 MVP
+
+入口：[针织文字](tools/knit-text/index.html)，也可从首页「字符与文字」进入。
+支持中英文、自动换行、配色、针脚大小、立体感、底布和装饰垂线，PNG 为 1200×1500 / 2400×3000。
+复用 URP Knitwear 的 CC0 针脚贴图；网页平面合成，不是 Unity 的完整光照或真实织线物理。
+来源和边界见 [SOURCE.md](tools/knit-text/SOURCE.md)。无新依赖；按原方式 `npm run build`、`npm run serve`。
+真实浏览器：针织工具 17/17、首页 125/125，通过；本轮未推送。

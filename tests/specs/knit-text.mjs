@@ -1,0 +1,56 @@
+import { pngInfo } from "../harness.mjs";
+import { unlink } from "node:fs/promises";
+export const id = "knit-text";
+export const title = "针织文字";
+export const gpu = null;
+export async function run({ page, base, downloads, check, sleep }) {
+  const requests = []; page.on("request", (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(base)) requests.push(r.url()); });
+  const response = await page.goto(`${base}/tools/knit-text/index.html`, { waitUntil: "networkidle2" });
+  check.ok("工具入口可访问", response.status() === 200);
+  await page.waitForFunction(() => window.imagelab?.ready, { timeout: 15000 });
+  check.ok("默认真实针脚画面含文字", (await page.evaluate(() => window.imagelab.getInfo())).coloredCells > 500);
+  const initial = await page.evaluate(() => window.imagelab.getInfo().renders); await sleep(500);
+  check.ok("静止后不持续渲染", initial === await page.evaluate(() => window.imagelab.getInfo().renders));
+  const change = async (id, value) => {
+    const before = await page.evaluate(() => window.imagelab.getInfo().renders);
+    await page.$eval(`#${id}`, (el, v) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); }, value);
+    await page.waitForFunction((n) => window.imagelab.getInfo().renders > n, {}, before);
+  };
+  await change("text", "把文字\n织成\n一件小事");
+  check.ok("中文和显式换行可渲染", await page.evaluate(() => { const s = window.imagelab.getInfo(); return s.coloredCells > 300 && s.lines === 3; }));
+  await page.click("#tab-yarn");
+  const fine = await page.evaluate(() => window.imagelab.getInfo().coloredCells);
+  await change("stitch", "24");
+  check.ok("针脚增大时文字针数减少", (await page.evaluate(() => window.imagelab.getInfo().coloredCells)) < fine / 2);
+  await change("stitch", "12");
+  const digest = () => page.$eval("#knit-canvas", (c) => c.toDataURL());
+  const colored = await digest(); await change("palette", "mono");
+  check.ok("毛线配色实际改变像素", colored !== await digest());
+  await change("strands", "0"); const noStrands = await digest(); await change("strands", "6");
+  check.ok("垂线开关实际改变画面", noStrands !== await digest());
+  const relief = await digest(); await change("relief", "0");
+  check.ok("立体感改变法线和遮蔽效果", relief !== await digest());
+  await change("relief", "75");
+  await change("text", ""); check.ok("清空文字保留底布且无垂线", (await page.evaluate(() => window.imagelab.getInfo().coloredCells)) === 0);
+  await change("text", "针织文字\nKnit & Type");
+  const previous = await digest();
+  await page.click("#export");
+  const file = await downloads.waitForFile({ ext: ".png", timeoutMs: 30000 }); const info = pngInfo(file.bytes);
+  check.ok("下载非空的1200×1500 PNG", info.width === 1200 && info.height === 1500 && file.size > 50000, `${info.width}×${info.height}, ${file.size} B`);
+  check.ok("导出不改变当前画面", previous === await digest());
+  const equal = await page.evaluate(async (b64) => {
+    const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob(); const bitmap = await createImageBitmap(blob);
+    const c = document.createElement("canvas"); c.width = bitmap.width; c.height = bitmap.height; const x = c.getContext("2d"); x.drawImage(bitmap, 0, 0); bitmap.close();
+    return c.toDataURL() === document.querySelector("#knit-canvas").toDataURL();
+  }, file.bytes.toString("base64"));
+  check.ok("导出PNG像素与预览一致", equal);
+  await unlink(file.path);
+  await page.click("#tab-output"); await page.select("#export-scale", "2"); await page.click("#export");
+  const large = await downloads.waitForFile({ ext: ".png", timeoutMs: 30000 }); const big = pngInfo(large.bytes);
+  check.ok("2倍导出真实2400×3000且保留文字", big.width === 2400 && big.height === 3000 && large.size > file.size);
+  await page.setViewport({ width: 390, height: 844 }); await sleep(200);
+  check.ok("手机布局无横向溢出且预览可见", await page.evaluate(() => { const c = document.querySelector("canvas").getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth + 1 && c.height > 100 && c.bottom <= innerHeight; }));
+  check.ok("统一返回首页链接存在", await page.$eval("a.il-back", (a) => a.getAttribute("href") === "../../index.html"));
+  check.ok("无远程请求", requests.length === 0);
+  check.ok("页面无错误", page.errors.length === 0, page.errors.join(" | "));
+}

@@ -1,7 +1,15 @@
 # 第三方来源与许可（THIRD_PARTY）
 
 imageLAB 只做开源方案的整合：页面外壳、入口连接、参数映射与导出适配由本项目编写；
-图像处理、着色器、三维渲染等能力全部来自下列第三方项目，**未自研渲染器、算法或 Shader**。
+图像处理、着色器、三维渲染等能力优先来自下列第三方项目。针织文字是用户专项授权的平面 MVP：复用 CC0 针脚贴图，补充文字遮罩、V 形轮廓、配色与导出，未移植完整 Unity 渲染器。
+
+## 针织文字（2026-10-21）
+
+`tools/knit-text` 复用 [CJT-Jackton/URP-Knitwear-Shader-Example](https://github.com/CJT-Jackton/URP-Knitwear-Shader-Example)
+提交 `efa6f0d91be64ca0decb1500e1855dcab19b1bbc` 的 `Assets/Knitwear Shader/Textures/` 下
+`Knitwear_Diffuse.png`、`Knitwear_Normal.png`、`Knitwear_Occulsion.png`；上游声明作者自身贴图 CC0-1.0。
+原文与逐文件路径见 [来源记录](tools/knit-text/SOURCE.md)。未搬入模型、名画、HDRI、字体。
+`public/assets/covers/knit-text.png` 来自本地工具默认画面的真实 PNG 导出。
 
 完整的许可原文存放在 [`third-party-licenses/`](third-party-licenses/)（可用 `node scripts/collect-licenses.mjs` 重新汇总）。
 

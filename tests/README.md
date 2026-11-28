@@ -229,3 +229,9 @@ SVG立体保持可访问；3D 扩展冻结仅针对当时批次，本轮用户�
 - 玻璃 ior 1→1.5 三区域位移约 (-6,+5)、1→2 约 (-8,+8)，0 错误；默认玻璃 16% 上传图片实测 transmission 1 / opacity 1 / IOR 1.5 / effectiveThickness .8，有效 alpha 中位 4824、部分 1576、四角 0（80×80 采样）。
 - 辉光点阵新实现约 30fps、7821–11737 格 / 15 drawcalls，暂停 delta 0，浏览器主线程 TaskDuration 14.7–19.3%（非整机 CPU）。
 - 无新增运行时依赖、无 vgpu 引擎；Three 0.186.1 支持背景折射，但不等同 vgpu raymarch / TIR。
+
+## 2026-10-21 · 针织文字
+
+`node --test tests/knit-text.test.mjs`：5 项，覆盖中英文/组合字符换行、长文本和大量换行适配、固定种子、法线及遮蔽。
+`IMAGELAB_BROWSER_TESTS=on npm run smoke -- knit-text home`：17 + 125 项真实 Chrome 检查通过，包含输入、参数像素变化、空闲停绘、两档 PNG 导出、1× 导出预览像素一致、手机布局、无跨源请求。
+新增真实封面由工具默认 PNG 导出取得；首页当前 19 = 14 内置 + 5 外链。

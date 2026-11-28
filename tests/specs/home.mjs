@@ -84,7 +84,7 @@ export async function run({ page, base, browser, check, sleep }) {
   await page.waitForSelector(".card", { timeout: 15000 });
   const cardCount = await page.$$eval(".card", (n) => n.length);
   check.ok("工具卡片数量 ≥ 1", cardCount >= 1, `${cardCount} 张`);
-  check.ok("首页共 18 个入口（13 内置 + 5 外部）", cardCount === 18, `${cardCount} 张`);
+  check.ok("首页共 19 个入口（14 内置 + 5 外部）", cardCount === 19, `${cardCount} 张`);
   const extCardCount = await page.$$eval(".card.is-external", (n) => n.length);
   check.ok("其中外部网站入口 5 个", extCardCount === 5, `${extCardCount} 张`);
   const firstRow = await page.$$eval(".card", (cards) => cards.slice(0, 4).map((c) => c.dataset.tool));
@@ -321,8 +321,8 @@ export async function run({ page, base, browser, check, sleep }) {
   // 每张内置卡片要么有真实封面，要么是登记在案的待生成占位（走既有中性占位分支）；不允许破图。
   const coverOk = covers.every((c) => c.natural[0] > 0 || (PENDING_COVERS.has(c.id) && c.fallback));
   check.ok(
-    "13 张内置卡片都有真实封面（唯一例外 fui-scatter 为已登记待生成占位）",
-    covers.length === 13 && coverOk && covers.every((c) => !c.broken),
+    "14 张内置卡片都有真实封面（唯一例外 fui-scatter 为已登记待生成占位）",
+    covers.length === 14 && coverOk && covers.every((c) => !c.broken),
     `真实封面 ${realCovers.length}/${covers.length}` +
       (noCover.length ? `；待生成：${noCover.map((c) => c.name).join("、")}` : "")
   );
