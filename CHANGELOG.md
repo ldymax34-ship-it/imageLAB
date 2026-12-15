@@ -1,5 +1,18 @@
 # CHANGELOG
 
+### 2026-12-15 · B1/B2 实现 + C1/C2 隔离探针 + D 决策（DSH；浏览器 / GPU 待 Codex）
+
+- B1：右侧材质区新增 7 张可视预设卡片，点击切换复用真实 7 个 vgpu 预设与参数；未伪造拉丝 / 织物材质（vgpu PBR 无各向异性 / 贴图支持，拉丝放到 C1 探针验证）。
+- B2：新增 `tools/extrude3d/text-to-svg.js`、内置 OFL 站酷庆科黄油体与 vendored `opentype.js@1.3.4`；左侧「文字」分类支持本地文字、换字体、本地 TTF/OTF 上传、自动重生成；空输入 / 超长 / 缺字明确拒绝并保留上一次模型；字体只在浏览器内存解析、无运行时 CDN。
+- C1：新增隔离探针 `tools/extrude3d/probes/webgpu-renderer/`（不进入 Vite 生产构建），验证 `three/webgpu` WebGPURenderer + MeshPhysicalMaterial、玻璃 / 镀铬 / 拉丝各向异性、单双对象、透明 PNG、WebGPU/WebGL2 对比与 10 秒帧间隔；**尚未在真实浏览器 / GPU 实测**。
+- C2：同一隔离探针加入多对象原型（Raycaster 选择、TransformControls 移动 / 旋转 / 缩放、gizmo 期间暂停 OrbitControls、添加 / 删除、独立材质、对象上限 8、资源释放、PNG 导出）；**生产 vgpu 单网格渲染器未改**，待 C1 实测后决定迁移或扩展。
+- D：决策记录见 `02_OUTPUT/docs/3D_STUDIO_BCD_2026-12-15.md`：动画仅保留一个循环预设的后续选项，GLB 只承诺基础 PBR 且 vgpu 玻璃 / 光束不无损，视频不引入；生产不越门禁实现。
+- 许可：新增 `third-party-licenses/opentype.js-LICENSE.txt`、`tools/extrude3d/fonts/ZCOOLQingKeHuangYou-OFL.txt` 与 `THIRD_PARTY.md` 登记。
+- 测试：新增 `tests/extrude3d-text.test.mjs`（5 项真实字体 / 缺字 / 空输入 / 超长）；静态测试补 B1/B2/C1/C2 覆盖，浏览器规格补文字与材质卡片检查。
+- 验证：Node **91/91**、静态 `scripts/check.mjs` **65/65**、`npm run build` 通过；未启动浏览器、未做真实 GPU / 性能 / 透明 PNG 验收。
+- 验收状态：B1/B2 实现自检完成；C1/C2 仅隔离原型，真实浏览器 / GPU 证据待 Codex；C2 生产与 D 生产实现未启动。
+
+
 ### 2026-12-15 · 3D 工作台单工作区整合（A 目标；DSH 实现自检，待 Codex 浏览器 / GPU 验收）
 
 - 布局：`tools/extrude3d` 改为左侧「导入 / 几何」、中央活动视口、右侧「材质 / 灯光 / 背景 / 输出」；移除旧建模 / 渲染主页签，保留灰模诊断与「返回成品视图」。

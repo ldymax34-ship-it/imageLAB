@@ -146,11 +146,12 @@ const PROTECTED_IDS = {
     "render-dispersion-out", "render-env-intensity", "render-env-intensity-out", "render-export-png",
     "render-export-scale", "render-exposure", "render-exposure-out", "render-glass-note", "render-hint",
     "render-ior", "render-ior-out", "render-light-angle", "render-light-angle-out", "render-light-intensity",
-    "render-light-intensity-out", "render-material", "render-metallic", "render-metallic-out",
+    "render-light-intensity-out", "render-material", "render-material-swatches", "render-metallic", "render-metallic-out",
     "render-optical", "render-optical-out", "render-refraction", "render-refraction-out",
     "render-reset-view", "render-roughness", "render-roughness-out",
     "render-diagnostic-view", "render-stats", "render-status", "render-transparent", "render-view", "sample", "smoothness",
-    "smoothness-out", "stage-model", "stage-render", "svg-file", "svg-name"
+    "smoothness-out", "stage-model", "stage-render", "svg-file", "svg-name",
+    "text-apply", "text-content", "text-font", "text-font-file", "text-font-name"
   ]
 };
 
@@ -197,7 +198,7 @@ test("6 个目标工具都有带可访问语义的分类导航，且每个分类
     "shaders-halftone": [["media", "effect", "compose", "output"]],
     "wave-grid": [["shape", "look", "motion", "output"]],
     "ascii-motion": [["shape", "look", "motion", "output"]],
-    "extrude3d": [["import", "geometry"], ["material", "light", "background", "output"]]
+    "extrude3d": [["import", "geometry", "text"], ["material", "light", "background", "output"]]
   };
   for (const [tool, navs] of Object.entries(expected)) {
     const root = htmlOf(tool);

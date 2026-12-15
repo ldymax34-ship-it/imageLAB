@@ -356,6 +356,27 @@ ok(
     /id="model-return-render"[^>]*disabled/.test(extrudeHtml)
 );
 ok(
+  "B1 材质可视预设 7 张卡片，不伪造拉丝 / 织物",
+  extrudeHtml.includes('id="render-material-swatches"') &&
+    /function buildMaterialSwatches\(\)/.test(extrudeRender) &&
+    /selectPreset\(item\.id\)/.test(extrudeRender) &&
+    !/brushed-metal|fabric|wear-map/i.test(extrudeRender),
+  "卡片切换复用真实 7 预设参数"
+);
+const extrudeText = await read("tools/extrude3d/text-to-svg.js");
+ok(
+  "B2 文字本地转 SVG 轮廓，缺字 / 空输入有拒绝路径",
+  ["text-content", "text-font-file", "text-apply"].every((id) => extrudeHtml.includes(`id="${id}"`)) &&
+    /textToSvg/.test(extrudeModeling) &&
+    /missing-glyph/.test(extrudeText) &&
+    /ZCOOLQingKeHuangYou-Regular\.ttf/.test(extrudeModeling) &&
+    existsSync(resolve(ROOT, "tools/extrude3d/fonts/ZCOOLQingKeHuangYou-OFL.txt")) &&
+    existsSync(resolve(ROOT, "third-party-licenses/opentype.js-LICENSE.txt")) &&
+    !/fetch\(|https?:\/\/(?!www\.w3\.org\/2000\/svg)/.test(extrudeText),
+  "内置 OFL 字体 + 本地 opentype.js 解析；无运行时远程请求"
+);
+
+ok(
   "网格交接为 position / normal / uv / index 且 stride 32",
   /stride: 32/.test(extrudeRender) && /positions/.test(extrudeModeling) && /indices/.test(extrudeModeling)
 );

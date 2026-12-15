@@ -34,6 +34,11 @@ const modelingEls = {
   bevelSizeOut: $("bevel-size-out"),
   smoothness: $("smoothness"),
   smoothnessOut: $("smoothness-out"),
+  textContent: $("text-content"),
+  textFont: $("text-font"),
+  textFontFile: $("text-font-file"),
+  textFontName: $("text-font-name"),
+  textApply: $("text-apply"),
   resetView: $("model-reset-view"),
   returnRender: $("model-return-render"),
   view: $("model-view"),
@@ -45,6 +50,7 @@ const modelingEls = {
 
 const renderEls = {
   material: $("render-material"),
+  materialSwatches: $("render-material-swatches"),
   color: $("render-color"),
   roughness: $("render-roughness"),
   roughnessOut: $("render-roughness-out"),
@@ -108,7 +114,7 @@ function setModelError(reason) {
     modelingEls.error.hidden = false;
     modelingEls.error.innerHTML = "";
     const title = document.createElement("b");
-    title.textContent = "导入被拒绝";
+    title.textContent = /文字|字体|轮廓/.test(reason) ? "文字未生成" : "导入被拒绝";
     modelingEls.error.appendChild(title);
     modelingEls.error.appendChild(document.createTextNode(reason));
   } else {

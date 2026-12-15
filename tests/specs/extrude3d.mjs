@@ -969,6 +969,61 @@ export async function run({ page, base, downloads, check, sleep }) {
     `name=${afterSwitchState.name} lastError=${afterSwitchState.state.lastError}`
   );
 
+  /* ================================================ B2 本地文字建模 */
+
+  await showCategory(page, "text");
+  await setControl(page, "text-content", "设计 A08", "input");
+  await page.click("#text-apply");
+  await waitModelled(page, 30000);
+  await sleep(400);
+  const textBuilt = await page.evaluate(() => ({
+    name: document.getElementById("svg-name").textContent.trim(),
+    errorHidden: document.getElementById("model-error").hidden,
+    state: window.__extrude3d.getInfo().modeling,
+    status: document.getElementById("model-status").textContent.trim()
+  }));
+  check.ok(
+    "B2 内置 OFL 字体的“设计 A08”可离线转为可挤出模型",
+    textBuilt.errorHidden === true &&
+      textBuilt.name.includes("设计 A08") &&
+      textBuilt.state.source === "svg" &&
+      textBuilt.state.vertexCount > 0 &&
+      /已建模/.test(textBuilt.status),
+    `name=${textBuilt.name} verts=${textBuilt.state.vertexCount} status=${textBuilt.status.slice(0, 80)}`
+  );
+
+  await setControl(page, "text-content", "回口ob", "input");
+  await page.click("#text-apply");
+  await waitModelled(page, 30000);
+  await sleep(400);
+  const holeText = await page.evaluate(() => ({
+    name: document.getElementById("svg-name").textContent.trim(),
+    verts: window.__extrude3d.getInfo().modeling.vertexCount
+  }));
+  check.ok(
+    "B2 含孔洞字形“回口ob”生成有效模型并更新网格",
+    holeText.name.includes("回口ob") && holeText.verts > 0,
+    `name=${holeText.name} verts=${holeText.verts}`
+  );
+
+  await setControl(page, "text-content", "设计😀", "input");
+  await page.click("#text-apply");
+  await waitRejected(page, "缺字", 20000);
+  const missingGlyph = await page.evaluate(() => ({
+    error: document.getElementById("model-error").textContent.trim(),
+    name: document.getElementById("svg-name").textContent.trim(),
+    verts: window.__extrude3d.getInfo().modeling.vertexCount
+  }));
+  check.ok(
+    "B2 缺字明确拒绝并保留上一次成功的文字模型",
+    /缺字/.test(missingGlyph.error) && missingGlyph.name.includes("回口ob") && missingGlyph.verts > 0,
+    `error=${missingGlyph.error.slice(0, 100)} name=${missingGlyph.name}`
+  );
+  await setControl(page, "text-content", "A08", "input");
+  await page.click("#text-apply");
+  await waitModelled(page, 30000);
+  await sleep(300);
+
   /* ================================================ 渲染页签 / WebGPU */
 
   const layout = await page.evaluate(() => {
@@ -1127,6 +1182,42 @@ export async function run({ page, base, downloads, check, sleep }) {
         PRESET_IDS.every((id) => presetOptions.some((o) => o.value === id)) &&
         PRESET_LABELS.every((label) => presetOptions.some((o) => o.label === label)),
       presetOptions.map((o) => `${o.value}:${o.label}`).join(" / ")
+    );
+
+    /* ---------- B1 材质可视预设卡片 ---------- */
+    const swatches = await page.$$eval("#render-material-swatches .il-swatch", (nodes) =>
+      nodes.map((n) => ({
+        preset: n.dataset.preset,
+        label: (n.querySelector(".il-swatch-name") && n.querySelector(".il-swatch-name").textContent.trim()) || "",
+        title: n.title,
+        selected: n.getAttribute("aria-selected")
+      }))
+    );
+    check.ok(
+      "B1 材质可视预设正好 7 张卡片且与真实预设一致",
+      swatches.length === 7 &&
+        PRESET_IDS.every((id) => swatches.some((s) => s.preset === id)) &&
+        PRESET_LABELS.every((label) => swatches.some((s) => s.label === label)) &&
+        swatches.every((s) => /粗糙度/.test(s.title) && /金属度/.test(s.title)),
+      swatches.map((s) => `${s.preset}:${s.label}`).join(" / ")
+    );
+    await page.click('#render-material-swatches [data-preset="chrome"]');
+    await sleep(300);
+    const swatchChrome = await page.evaluate(() => ({
+      preset: window.__extrude3d.getInfo().render.preset,
+      selected: document.querySelector('#render-material-swatches [data-preset="chrome"]').getAttribute("aria-selected")
+    }));
+    await page.click('#render-material-swatches [data-preset="glass"]');
+    await sleep(300);
+    const swatchGlass = await page.evaluate(() => ({
+      preset: window.__extrude3d.getInfo().render.preset,
+      selected: document.querySelector('#render-material-swatches [data-preset="glass"]').getAttribute("aria-selected")
+    }));
+    check.ok(
+      "B1 点击卡片可切换镀铬 / 玻璃并同步选中态",
+      swatchChrome.preset === "chrome" && swatchChrome.selected === "true" &&
+        swatchGlass.preset === "glass" && swatchGlass.selected === "true",
+      JSON.stringify({ swatchChrome, swatchGlass })
     );
 
     const materials = [];

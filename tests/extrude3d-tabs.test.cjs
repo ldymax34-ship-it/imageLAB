@@ -414,6 +414,57 @@ test("vgpu 精确锁定 0.6.0 且许可文件齐备", () => {
   assert.ok(existsSync(resolve(ROOT, "tools/extrude3d/shaders/present.wgsl")));
 });
 
+
+test("B1 材质可视预设：7 张卡片对应真实预设参数并可切换", () => {
+  assert.ok(html.includes('id="render-material-swatches"'), "缺少材质可视预设容器");
+  assert.match(mainJs, /materialSwatches: \$\("render-material-swatches"\)/);
+  assert.match(renderJs, /function buildMaterialSwatches\(\)/);
+  assert.match(renderJs, /swatchBackground\(item\)/);
+  assert.match(renderJs, /button\.addEventListener\("click", \(\) => selectPreset\(item\.id\)\)/);
+  assert.match(renderJs, /swatchButtons\.set\(item\.id, button\)/);
+  assert.match(renderJs, /aria-selected/);
+  assert.ok(!/brushed-metal|fabric|wear-map/i.test(renderJs), "不得用假名称伪造拉丝 / 织物材质");
+});
+
+test("B2 文字建模：本地字体 → SVG 轮廓，缺字与空输入明确拒绝", () => {
+  for (const id of ["text-content", "text-font", "text-font-file", "text-font-name", "text-apply", "panel-model-text"]) {
+    assert.ok(html.includes(`id="${id}"`), `index.html 缺少 #${id}`);
+  }
+  assert.match(modelingJs, /textToSvg/);
+  assert.match(modelingJs, /parseFont/);
+  assert.match(modelingJs, /ZCOOLQingKeHuangYou-Regular\.ttf\?url/);
+  assert.match(modelingJs, /TEXT_LIMITS\.maxFontBytes/);
+  assert.match(modelingJs, /字体缺字/);
+  assert.match(modelingJs, /画布保留上一次成功模型/);
+  assert.ok(existsSync(resolve(ROOT, "tools/extrude3d/fonts/ZCOOLQingKeHuangYou-Regular.ttf")));
+  assert.ok(existsSync(resolve(ROOT, "tools/extrude3d/fonts/ZCOOLQingKeHuangYou-OFL.txt")));
+  assert.ok(existsSync(resolve(ROOT, "tools/extrude3d/vendor/opentype.module.min.js")));
+  const textModule = read("tools/extrude3d/text-to-svg.js");
+  assert.match(textModule, /opentype\.parse/);
+  assert.match(textModule, /missing-glyph/);
+  assert.match(textModule, /fill-rule="nonzero"/);
+  assert.ok(!/https?:\/\//.test(modelingJs), "文字建模不得引入运行时远程请求");
+});
+
+
+test("C1/C2 隔离探针：WebGPURenderer + MeshPhysicalMaterial 多对象原型，非生产入口", () => {
+  const probeDir = "tools/extrude3d/probes/webgpu-renderer";
+  assert.ok(existsSync(resolve(ROOT, probeDir, "index.html")));
+  assert.ok(existsSync(resolve(ROOT, probeDir, "main.js")));
+  const probe = read(`${probeDir}/main.js`);
+  assert.match(probe, /from "three\/webgpu"/);
+  assert.match(probe, /WebGPURenderer/);
+  assert.match(probe, /MeshPhysicalMaterial/);
+  assert.match(probe, /forceWebGL/);
+  assert.match(probe, /anisotropy/);
+  assert.match(probe, /TransformControls/);
+  assert.match(probe, /Raycaster/);
+  assert.match(probe, /MAX_OBJECTS = 8/);
+  assert.match(probe, /readRenderTargetPixelsAsync/);
+  const viteConfig = read("vite.config.mjs");
+  assert.ok(!viteConfig.includes("probes/webgpu-renderer"), "C1/C2 探针不得进入生产多页构建");
+});
+
 test("构建产物：extrude3d 分块含 WGSL 且不含旧材质预设库", () => {
   const distDir = resolve(ROOT, "dist/build");
   if (!existsSync(distDir)) return; // 未构建时跳过

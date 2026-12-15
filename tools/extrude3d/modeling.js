@@ -35,6 +35,8 @@ import {
 import hexNestSvg from "./samples/hex-nest.svg?raw";
 import letterAStarSvg from "./samples/letter-a-star.svg?raw";
 import squareRingSvg from "./samples/square-ring.svg?raw";
+import defaultFontUrl from "./fonts/ZCOOLQingKeHuangYou-Regular.ttf?url";
+import { parseFont, textToSvg, fontLabel, TEXT_LIMITS } from "./text-to-svg.js";
 
 const SAMPLES = {
   "square-ring": { name: "square-ring.svg", text: squareRingSvg },
@@ -71,7 +73,9 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
     shapeCount: 0,
     vertexCount: 0,
     modelThickness: 0,
-    lastError: null
+    lastError: null,
+    text: "设计 A08",
+    textFont: "zcool"
   };
 
   let appliedSettings = {
@@ -752,7 +756,149 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
     schedule();
   }
 
+  /* ------------------------------------------------- 本地文字 → SVG 轮廓 */
+
+  const textFonts = new Map();
+  let defaultFontPromise = null;
+  let textApplySeq = 0;
+  let textTimer = 0;
+
+  function loadDefaultFont() {
+    if (!defaultFontPromise) {
+      defaultFontPromise = fetch(defaultFontUrl)
+        .then((response) => {
+          if (!response.ok) throw new Error(`内置字体载入失败（HTTP ${response.status}）`);
+          return response.arrayBuffer();
+        })
+        .then((buffer) => {
+          const font = parseFont(buffer);
+          const item = { font, label: "站酷庆科黄油体（内置 OFL）" };
+          textFonts.set("zcool", item);
+          return item;
+        })
+        .catch((error) => {
+          defaultFontPromise = null;
+          throw error;
+        });
+    }
+    return defaultFontPromise;
+  }
+
+  async function selectedFont() {
+    const id = (els.textFont && els.textFont.value) || "zcool";
+    if (textFonts.has(id)) return textFonts.get(id);
+    if (id === "zcool") return loadDefaultFont();
+    throw new Error("所选字体尚未载入，请重新选择字体文件。");
+  }
+
+  async function applyText() {
+    const seq = ++textApplySeq;
+    let item;
+    try {
+      item = await selectedFont();
+    } catch (error) {
+      if (seq !== textApplySeq) return;
+      const reason = `字体载入失败：${error && error.message ? error.message : String(error)}`;
+      setError(reason);
+      status(`文字未生成 · 字体不可用 · 画布保留上一次成功模型`);
+      return;
+    }
+    if (seq !== textApplySeq) return;
+    let result;
+    try {
+      result = textToSvg(els.textContent ? els.textContent.value : state.text, item.font);
+    } catch (error) {
+      if (seq !== textApplySeq) return;
+      setError(error && error.message ? error.message : String(error));
+      status(
+        `文字未生成 · ${error && error.code === "missing-glyph" ? "字体缺字" : "请检查输入"} · 画布保留上一次成功模型`
+      );
+      return;
+    }
+    if (seq !== textApplySeq) return;
+    state.text = result.text;
+    state.textFont = (els.textFont && els.textFont.value) || "zcool";
+    loadSvg(result.svg, `文字：${result.text}`);
+    if (state.lastError) return;
+    status(`文字已生成：${result.text}（${result.glyphCount} 字符）· 已建模 · ${item.label}`);
+  }
+
+  function scheduleTextApply() {
+    clearTimeout(textTimer);
+    textTimer = setTimeout(() => {
+      textTimer = 0;
+      void applyText();
+    }, 350);
+  }
+
+  function bindTextControls() {
+    if (els.textApply) {
+      els.textApply.addEventListener("click", () => {
+        clearTimeout(textTimer);
+        textTimer = 0;
+        void applyText();
+      });
+    }
+    if (els.textContent) {
+      els.textContent.addEventListener("input", () => {
+        state.text = els.textContent.value;
+        scheduleTextApply();
+      });
+    }
+    if (els.textFont) {
+      els.textFont.addEventListener("change", () => {
+        clearTimeout(textTimer);
+        textTimer = 0;
+        state.textFont = els.textFont.value;
+        const item = textFonts.get(state.textFont);
+        if (els.textFontName && item) els.textFontName.textContent = `当前字体：${item.label}`;
+        void applyText();
+      });
+    }
+    if (els.textFontFile) {
+      els.textFontFile.addEventListener("change", async () => {
+        const file = els.textFontFile.files && els.textFontFile.files[0];
+        if (!file) return;
+        els.textFontFile.value = "";
+        if (!/\.(ttf|otf)$/i.test(file.name || "")) {
+          setError("字体解析失败：仅支持本地 .ttf / .otf 字体文件。");
+          status("文字未生成 · 字体格式不支持 · 画布保留上一次成功模型");
+          return;
+        }
+        if (file.size > TEXT_LIMITS.maxFontBytes) {
+          setError(`字体解析失败：文件过大（上限 ${(TEXT_LIMITS.maxFontBytes / 1024 / 1024).toFixed(0)} MiB）。`);
+          status("文字未生成 · 字体文件超限 · 画布保留上一次成功模型");
+          return;
+        }
+        try {
+          const buffer = await file.arrayBuffer();
+          const font = parseFont(buffer);
+          const id = `local-${Date.now().toString(36)}`;
+          const label = fontLabel(font, file.name || "本地字体");
+          textFonts.set(id, { font, label });
+          if (els.textFont) {
+            const option = document.createElement("option");
+            option.value = id;
+            option.textContent = `${label}（本地）`;
+            els.textFont.appendChild(option);
+            els.textFont.value = id;
+          }
+          state.textFont = id;
+          if (els.textFontName) els.textFontName.textContent = `当前字体：${label}（本地，仅本次会话）`;
+          status(`已载入本地字体：${label}`);
+          clearTimeout(textTimer);
+          textTimer = 0;
+          void applyText();
+        } catch (error) {
+          setError(`字体解析失败：${error && error.message ? error.message : String(error)}`);
+          status("文字未生成 · 字体解析失败 · 画布保留上一次成功模型");
+        }
+      });
+    }
+  }
+
   function init() {
+    bindTextControls();
     bindGeometrySlider(els.depth, els.depthOut, "depth");
     bindGeometrySlider(els.bevelThickness, els.bevelThicknessOut, "bevelThickness");
     bindGeometrySlider(els.bevelSize, els.bevelSizeOut, "bevelSize");

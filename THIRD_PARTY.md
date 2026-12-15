@@ -29,6 +29,16 @@ imageLAB 只做开源方案的整合：页面外壳、入口连接、参数映�
 > `@paper-design/shaders` 要求保留 NOTICE，原文见 [`third-party-licenses/paper-design-shaders-NOTICE.txt`](third-party-licenses/paper-design-shaders-NOTICE.txt)。
 > 该包处于 `0.0.x`，官方声明会有破坏性变更，因此**锁定 0.0.81**，不使用 `^` 范围。
 
+## SVG 转 3D 本地文字（2026-12-15，B2）
+
+- `tools/extrude3d/fonts/ZCOOLQingKeHuangYou-Regular.ttf`：站酷庆科黄油体（ZCOOL QingKe HuangYou Regular），
+  来自 [google/fonts](https://github.com/google/fonts/tree/main/ofl/zcoolqingkehuangyou)，SIL Open Font License 1.1；
+  许可原文随字体保存于 [`tools/extrude3d/fonts/ZCOOLQingKeHuangYou-OFL.txt`](tools/extrude3d/fonts/ZCOOLQingKeHuangYou-OFL.txt)。
+  字体只作为本地默认字体；用户也可在页面选择本地 TTF / OTF，文件只在浏览器内存解析。
+- `tools/extrude3d/vendor/opentype.module.min.js`：`opentype.js@1.3.4`（MIT），用于把本地 TTF / OTF 解析为文字轮廓；
+  许可原文见 [`third-party-licenses/opentype.js-LICENSE.txt`](third-party-licenses/opentype.js-LICENSE.txt)。
+  运行时没有 CDN 导入；仓库内副本随应用本地提供。
+
 ## 搬运 / 引用的源代码（非 npm）
 
 | 项目 | 版本或 commit | 许可 | 用途 | 本项目改动 |

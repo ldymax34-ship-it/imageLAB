@@ -301,3 +301,53 @@ input[type="range"]:disabled { opacity: .45; cursor: not-allowed; }
   .il-view { flex: none; height: 58vh; min-height: 300px; }
   .il-panel { order: 1; max-height: none; overflow: visible; }
 }
+
+/* ---------- B1 材质可视预设 ---------- */
+.il-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+.il-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid var(--il-line);
+  background: #fff;
+  color: var(--il-muted);
+  font-size: 10px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.il-swatch[aria-selected="true"] {
+  border-color: var(--il-ink);
+  box-shadow: inset 0 0 0 1px var(--il-ink);
+  color: var(--il-ink);
+}
+.il-swatch-chip {
+  display: block;
+  height: 38px;
+  border: 1px solid rgba(0, 0, 0, .14);
+  background: var(--swatch-bg, #ddd);
+}
+.il-swatch-name { overflow-wrap: anywhere; }
+
+/* ---------- B2 文字建模 ---------- */
+.il-field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 7px;
+  border: 1px solid var(--il-line);
+  border-radius: 2px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}

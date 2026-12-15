@@ -109,6 +109,7 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
     exportScale: 2,
     renders: 0
   };
+  const swatchButtons = new Map();
 
   let gpu = null;
   let ready = false;
@@ -826,9 +827,62 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
 
   /* ------------------------------------------------------------ 事件与生命周期 */
 
+  function swatchBackground(item) {
+    if (item.id === "chrome") {
+      return "linear-gradient(135deg,#f8fafc 0%,#30343b 18%,#ffffff 34%,#7b838d 52%,#101216 70%,#e8edf3 86%,#606873 100%)";
+    }
+    if (item.kind === "glass") {
+      const alpha = item.id === "frosted-glass" ? "rgba(242,245,248,.82)" : "rgba(255,255,255,.28)";
+      return `linear-gradient(135deg, rgba(255,255,255,.96) 0%, ${alpha} 30%, ${item.color}55 52%, rgba(16,22,30,.32) 72%, rgba(255,255,255,.9) 100%), conic-gradient(from 210deg at 38% 32%, #dfe7ef, #8d99a6, #ffffff, #56606b, #dfe7ef)`;
+    }
+    if (item.metallic > 0.5) {
+      return `linear-gradient(135deg,#f2f2f2 0%,${item.color} 34%,#4d5158 58%,#e9edf2 82%,#6b7077 100%)`;
+    }
+    return `radial-gradient(circle at 32% 28%, #ffffff 0%, ${item.color} 42%, rgba(0,0,0,.38) 100%)`;
+  }
+
+  function selectPreset(id) {
+    if (!PRESET_BY_ID.has(id)) return;
+    state.preset = id;
+    if (els.material) els.material.value = id;
+    syncPresetControls();
+    status(`材质已切换到 ${preset().label}`);
+  }
+
+  function buildMaterialSwatches() {
+    if (!els.materialSwatches) return;
+    els.materialSwatches.innerHTML = "";
+    swatchButtons.clear();
+    for (const item of MATERIAL_PRESETS) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "il-swatch";
+      button.dataset.preset = item.id;
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", "false");
+      button.title =
+        `${item.label} · 粗糙度 ${item.roughness.toFixed(2)} · 金属度 ${item.metallic.toFixed(2)}` +
+        (item.kind === "glass" ? ` · 折射率 ${Number(item.ior).toFixed(2)}` : " · 不透射");
+      const chip = document.createElement("span");
+      chip.className = "il-swatch-chip";
+      chip.style.setProperty("--swatch-bg", swatchBackground(item));
+      chip.setAttribute("aria-hidden", "true");
+      const name = document.createElement("span");
+      name.className = "il-swatch-name";
+      name.textContent = item.label;
+      button.append(chip, name);
+      button.addEventListener("click", () => selectPreset(item.id));
+      els.materialSwatches.appendChild(button);
+      swatchButtons.set(item.id, button);
+    }
+  }
+
   function syncPresetControls() {
     const current = preset();
     if (els.material) els.material.value = current.id;
+    for (const [id, button] of swatchButtons) {
+      button.setAttribute("aria-selected", String(id === current.id));
+    }
     state.color = current.color;
     state.roughness = current.roughness;
     state.metallic = current.metallic;
@@ -874,12 +928,9 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
         els.material.appendChild(option);
       }
       els.material.value = state.preset;
-      els.material.addEventListener("change", () => {
-        state.preset = els.material.value;
-        syncPresetControls();
-        status(`材质已切换到 ${preset().label}`);
-      });
+      els.material.addEventListener("change", () => selectPreset(els.material.value));
     }
+    buildMaterialSwatches();
     if (els.color) {
       els.color.addEventListener("input", () => {
         state.color = els.color.value;

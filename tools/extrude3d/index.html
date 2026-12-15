@@ -31,6 +31,7 @@
     <div class="il-catnav" data-catnav role="tablist" aria-label="建模参数分类">
       <button class="il-cat" data-cat="import" id="model-cat-import" role="tab" aria-selected="true" aria-controls="panel-model-import" type="button">导入</button>
       <button class="il-cat" data-cat="geometry" id="model-cat-geometry" role="tab" aria-selected="false" aria-controls="panel-model-geometry" tabindex="-1" type="button">几何</button>
+      <button class="il-cat" data-cat="text" id="model-cat-text" role="tab" aria-selected="false" aria-controls="panel-model-text" tabindex="-1" type="button">文字</button>
     </div>
 
     <section class="il-catpanel" data-catpanel="import" id="panel-model-import" role="tabpanel" aria-labelledby="model-cat-import">
@@ -99,6 +100,32 @@
 
     </section>
 
+    <section class="il-catpanel" data-catpanel="text" id="panel-model-text" role="tabpanel" aria-labelledby="model-cat-text" hidden>
+
+      <section class="il-sec">
+        <h2><b>04</b>文字建模</h2>
+        <label class="il-field" for="text-content">文字内容（最多 32 个字符）
+          <textarea id="text-content" rows="2" maxlength="32" placeholder="设计 A08">设计 A08</textarea>
+        </label>
+        <label class="il-field" for="text-font">字体（本地文件，不上传）
+          <select id="text-font">
+            <option value="zcool">站酷庆科黄油体（内置 OFL）</option>
+          </select>
+        </label>
+        <label class="il-file" for="text-font-file">选择本地 TTF / OTF 字体
+          <input id="text-font-file" type="file" accept=".ttf,.otf,font/ttf,font/otf,application/x-font-ttf">
+        </label>
+        <p class="il-name" id="text-font-name" aria-live="polite">内置：站酷庆科黄油体</p>
+        <button id="text-apply" class="il-primary il-wide" type="button">生成文字模型</button>
+        <p class="il-help">
+          文字先在本机转成 SVG 轮廓，再复用现有安全校验、厚度 / 倒角 / 平滑度与成品视口，不做网络字体请求。
+          空输入、超长文本或字体缺字会明确拒绝并保留上一次成功模型；字体只在当前浏览器内存中解析。
+          中文需要字体包含对应字形，换字体或删去缺字后再试。
+        </p>
+      </section>
+
+    </section>
+
   </aside>
 
   <section class="il-stagecol">
@@ -150,6 +177,8 @@
         <label class="il-field" for="render-material">材质预设
           <select id="render-material"></select>
         </label>
+        <div class="il-swatches" id="render-material-swatches" role="listbox" aria-label="材质可视化预设"></div>
+        <p class="il-help">可视预设直接对应上方真实材质参数；镀铬、玻璃等观感以同一光照下的成品视口为准。当前不提供虚假的拉丝 / 织物名称。</p>
         <label class="il-field il-color" for="render-color">基色
           <input id="render-color" type="color" value="#ffffff">
         </label>
