@@ -75,7 +75,7 @@ function srgbToLinear(hex) {
   return new THREE.Color().setStyle(hex, THREE.SRGBColorSpace).toArray();
 }
 
-export function createRenderTab({ canvas, els, onStatus }) {
+export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable }) {
   const state = {
     preset: "glass",
     color: "#ffffff",
@@ -180,6 +180,7 @@ export function createRenderTab({ canvas, els, onStatus }) {
       els.hint.textContent = detail;
     }
     status(detail);
+    if (typeof onUnavailable === "function") onUnavailable(detail);
   }
 
   /* ------------------------------------------------------------ 背景图片 */
@@ -454,7 +455,7 @@ export function createRenderTab({ canvas, els, onStatus }) {
   }
 
   function beamNote() {
-    if (!outline) return "色散光束需要建模页签的二维外轮廓：先在建模页签导入或选择一个 SVG。";
+    if (!outline) return "色散光束需要当前 SVG 的二维外轮廓：先在左侧检查器导入或选择一个 SVG。";
     if (!outline.ok) return outline.reason;
     if (preset().kind !== "glass") return "色散光束只在玻璃材质下可用：当前是非透射材质，白光不会进入模型。";
     if (!state.beam) {
@@ -637,14 +638,14 @@ export function createRenderTab({ canvas, els, onStatus }) {
   async function ensureGpu() {
     if (ready || failed || gpu) return;
     if (!navigator.gpu) {
-      showUnavailable("当前浏览器不支持 WebGPU：渲染页签需要支持 WebGPU 的浏览器（如较新的 Chrome / Edge），并在 http://127.0.0.1 或 HTTPS 安全上下文下打开。建模页签仍可正常使用。");
+      showUnavailable("当前浏览器不支持 WebGPU：成品材质与 PNG 导出需要支持 WebGPU 的浏览器（如较新的 Chrome / Edge），并在 http://127.0.0.1 或 HTTPS 安全上下文下打开。已切到灰模诊断，可继续调整几何；成品输出暂不可用。");
       return;
     }
     let context = null;
     try {
       context = await init();
     } catch (error) {
-      showUnavailable(`WebGPU 初始化失败：${error && error.message ? error.message : String(error)}。建模页签仍可正常使用。`);
+      showUnavailable(`WebGPU 初始化失败：${error && error.message ? error.message : String(error)}。已切到灰模诊断，可继续调整几何；成品输出暂不可用。`);
       return;
     }
     if (disposed) {
@@ -713,20 +714,23 @@ export function createRenderTab({ canvas, els, onStatus }) {
       ]);
       ready = true;
       dirty = true;
-      status("渲染页签已就绪（WebGPU）。拖拽旋转 · 滚轮缩放 · 右键平移。");
+      status("成品视口已就绪（WebGPU）。拖拽旋转 · 滚轮缩放 · 右键平移。");
+      if (typeof onReady === "function") onReady();
       if (pendingBackgroundFile) {
         const file = pendingBackgroundFile;
         pendingBackgroundFile = null;
         void loadBackgroundFile(file);
       }
     } catch (error) {
-      showUnavailable(`WebGPU 渲染管线创建失败：${error && error.message ? error.message : String(error)}。建模页签仍可正常使用。`);
+      showUnavailable(`WebGPU 渲染管线创建失败：${error && error.message ? error.message : String(error)}。已切到灰模诊断，可继续调整几何；成品输出暂不可用。`);
     }
   }
 
   function tick() {
+    raf = 0;
+    if (disposed || !active) return;
     raf = requestAnimationFrame(tick);
-    if (disposed || !active || !ready || document.hidden) return;
+    if (!ready || document.hidden) return;
     // 导出期间冻结预览：此时所有目标是导出尺寸，预览帧与画布 resize 都会打断 / 破坏导出。
     if (exporting) return;
     if (pendingSurfaceResize) {
@@ -739,7 +743,7 @@ export function createRenderTab({ canvas, els, onStatus }) {
         renderFrame(canvasSurface);
         dirty = false;
       } catch (error) {
-        showUnavailable(`渲染失败：${error && error.message ? error.message : String(error)}。建模页签仍可正常使用。`);
+        showUnavailable(`渲染失败：${error && error.message ? error.message : String(error)}。已切到灰模诊断，可继续调整几何；成品输出暂不可用。`);
         ready = false;
       }
     }
@@ -816,7 +820,7 @@ export function createRenderTab({ canvas, els, onStatus }) {
       resizeTargets([viewWidth, viewHeight]);
       exporting = false;
       dirty = true;
-      if (els.exportPng) els.exportPng.disabled = false;
+      if (els.exportPng) els.exportPng.disabled = !ready;
     }
   }
 
@@ -1036,6 +1040,8 @@ export function createRenderTab({ canvas, els, onStatus }) {
     },
     deactivate() {
       active = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
     },
     setMesh(snapshot) {
       uploadMesh(snapshot);

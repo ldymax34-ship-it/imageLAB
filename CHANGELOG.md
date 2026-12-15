@@ -1,5 +1,17 @@
 # CHANGELOG
 
+### 2026-12-15 · 3D 工作台单工作区整合（A 目标；DSH 实现自检，待 Codex 浏览器 / GPU 验收）
+
+- 布局：`tools/extrude3d` 改为左侧「导入 / 几何」、中央活动视口、右侧「材质 / 灯光 / 背景 / 输出」；移除旧建模 / 渲染主页签，保留灰模诊断与「返回成品视图」。
+- 交接：保留 `modeling.js` 的几何、`svg-guard.js` 校验、`beam-outline.js` 与 `shaders/` / `prism/` 算法；几何变更经原 `onMesh → render.setMesh` 交接，不重置渲染相机。
+- 生命周期：先让容器取得有效尺寸再初始化 WebGPU；建模隐藏时停止 RAF；成品停用后取消 RAF；切后台恢复时重新校正焦点视口；WebGPU 不可用时自动切灰模、显示中文限制并禁用导出 / 返回成品。
+- 状态：`main.js` 以独立 `viewport` 取代 `currentTab` / `switchTab`；`mountCategoryTabs()` 只切换检查器分类，不激活渲染器。
+- 兼容：更新 `scripts/capture-covers.mjs` 的 extrude3d 等待逻辑，移除旧 `#tab-render` 依赖；未批量抓取或覆盖任何封面。
+- 测试：`tests/extrude3d-tabs.test.cjs`、`tests/workspace-ui.test.cjs`、`scripts/check.mjs`、`tests/specs/extrude3d.mjs` 的旧页签断言改为单工作区结构、单活动视口、灰模回退与输出禁用行为断言。
+- 验证（实现侧）：`npm test` Node **83/83** + 静态 **63/63**；`npm run build` 通过；`git diff --check` 通过。未启动浏览器、未做 GPU/像素实测。
+- 验收状态：A1–A8 真实浏览器 / GPU 验收待 Codex；A 目标不得标为产品完成。步骤与基线快照见 `03_WORKSPACE/3d-studio-acceptance/20261215-112323/`。
+- 未完成 / 风险：玻璃折射、色散、透明 PNG、1×/2× 真实导出尺寸、窄屏布局和无 WebGPU 行为尚无浏览器证据；需 Codex 按 A1–A8 独立验收。
+
 ### 2026-10-21 · 针织文字 MVP（本聊天用户授权 Codex 直接验证及实现）
 
 - 新增 `tools/knit-text`，整合 CC0 针脚 diffuse / normal / occlusion 原贴图（上游与固定 SHA 见 SOURCE.md），不引入依赖。

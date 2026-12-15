@@ -319,15 +319,22 @@ ok("@paper-design/shaders 精确锁定 0.0.81", pkg.dependencies["@paper-design/
 ok("@visant/extrude3d 精确锁定 0.1.0", pkg.dependencies["@visant/extrude3d"] === "0.1.0", String(pkg.dependencies["@visant/extrude3d"]));
 ok("vgpu 精确锁定 0.6.0", pkg.dependencies.vgpu === "0.6.0", String(pkg.dependencies.vgpu));
 
-/* ---------- 5b. SVG 转 3D 双页签架构约束 ---------- */
-console.log("\n[5b] SVG 转 3D 双页签（建模 Three / 渲染 vgpu）");
+/* ---------- 5b. SVG 转 3D 单工作区约束 ---------- */
+console.log("\n[5b] SVG 转 3D 单工作区（建模 Three / 成品 vgpu）");
 const extrudeHtml = await read("tools/extrude3d/index.html");
+const extrudeMain = await read("tools/extrude3d/main.js");
 const extrudeRender = await read("tools/extrude3d/render-vgpu.js");
 const extrudeModeling = await read("tools/extrude3d/modeling.js");
 ok(
-  "建模 / 渲染双页签存在",
-  ["tab-model", "tab-render", "panel-model", "panel-render", "stage-model", "stage-render"].every((id) => extrudeHtml.includes(`id="${id}"`)),
-  "tab-model / tab-render + 两个面板与画布"
+  "单工作区存在且旧建模 / 渲染主页签已移除",
+  ["panel-model", "panel-render", "stage-model", "stage-render"].every((id) => extrudeHtml.includes(`id="${id}"`)) &&
+    !extrudeHtml.includes('id="tab-model"') &&
+    !extrudeHtml.includes('id="tab-render"') &&
+    extrudeHtml.indexOf('id="panel-model"') < extrudeHtml.indexOf('class="il-stagecol"') &&
+    extrudeHtml.indexOf('class="il-stagecol"') < extrudeHtml.indexOf('id="panel-render"') &&
+    /setViewport\("render"\);[\s\S]*render\.activate\(\)/.test(extrudeMain) &&
+    !/switchTab|currentTab/.test(extrudeMain),
+  "左导入几何 / 中成品视口 / 右四组参数；参数分类不激活渲染器"
 );
 const legacyIds = ["material", "texture-file", "env-intensity", "light-intensity", "bg-mode", "glass-ior"];
 ok(
@@ -338,10 +345,15 @@ ok(
 );
 const zhPresets = ["透明玻璃", "磨砂玻璃", "彩色亚克力", "塑料", "陶瓷", "金属", "镀铬"];
 const presetCount = (extrudeRender.match(/\{ id: "[^"]+", label: "[^"]+", kind: "/g) || []).length;
-ok("渲染页签正好 7 个中文材质预设", presetCount === 7 && zhPresets.every((z) => extrudeRender.includes(z)), `${presetCount} 个`);
+ok("成品区正好 7 个中文材质预设", presetCount === 7 && zhPresets.every((z) => extrudeRender.includes(z)), `${presetCount} 个`);
 ok(
-  "渲染页签含 WebGPU 不可用中文提示",
-  /navigator\.gpu/.test(extrudeRender) && /不支持 WebGPU/.test(extrudeRender) && /建模页签仍可正常使用/.test(extrudeRender)
+  "WebGPU 不可用时回退灰模、提示限制并禁用输出",
+  /navigator\.gpu/.test(extrudeRender) &&
+    /不支持 WebGPU/.test(extrudeRender) &&
+    /已切到灰模诊断/.test(extrudeRender) &&
+    /setOutputAvailable\(false\)/.test(extrudeMain) &&
+    /id="render-export-png"[^>]*disabled/.test(extrudeHtml) &&
+    /id="model-return-render"[^>]*disabled/.test(extrudeHtml)
 );
 ok(
   "网格交接为 position / normal / uv / index 且 stride 32",

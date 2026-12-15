@@ -1,9 +1,9 @@
 /**
- * SVG 转 3D · 入口（双页签编排）
+ * SVG 转 3D · 单工作区编排
  *
- * 建模页签（Three.js）负责几何，渲染页签（vgpu / WebGPU）负责材质与出图；
- * 两者共用同一份 in-memory 网格：建模页签每次几何变更都会把 position / normal / uv / index
- * 交给渲染页签，页签切换不丢 SVG 与几何参数。
+ * 左侧导入 / 几何，中央成品视口（vgpu / WebGPU），右侧材质 / 灯光 / 背景 / 输出。
+ * 参数分类只切换检查器面板，不启动或停用渲染器；几何每次变更仍通过 onMesh 交给同一份网格。
+ * 灰模诊断仅作兼容 / 排查视图：隐藏时停止绘制，WebGPU 不可用时自动回退并禁用成品输出。
  */
 
 import { createModelingTab } from "./modeling.js";
@@ -13,12 +13,12 @@ import { mountCategoryTabs } from "../../assets/workspace.js";
 const $ = (id) => document.getElementById(id);
 
 const els = {
-  tabModel: $("tab-model"),
-  tabRender: $("tab-render"),
   panelModel: $("panel-model"),
   panelRender: $("panel-render"),
   stageModel: $("stage-model"),
-  stageRender: $("stage-render")
+  stageRender: $("stage-render"),
+  diagnostic: $("render-diagnostic-view"),
+  returnRender: $("model-return-render")
 };
 
 const modelingEls = {
@@ -35,6 +35,7 @@ const modelingEls = {
   smoothness: $("smoothness"),
   smoothnessOut: $("smoothness-out"),
   resetView: $("model-reset-view"),
+  returnRender: $("model-return-render"),
   view: $("model-view"),
   canvas: $("model-canvas"),
   error: $("model-error"),
@@ -123,10 +124,52 @@ function setRenderStatus(text) {
   if (renderEls.status) renderEls.status.textContent = text;
 }
 
+let gpuReady = false;
+let viewport = "model";
+
+function setOutputAvailable(available) {
+  if (renderEls.exportPng) renderEls.exportPng.disabled = !available;
+  if (renderEls.exportScale) renderEls.exportScale.disabled = !available;
+  if (els.returnRender) {
+    els.returnRender.disabled = !available;
+    els.returnRender.title = available ? "返回 WebGPU 成品视口" : "WebGPU 不可用，暂不能返回成品视口";
+  }
+}
+
+function setViewport(next) {
+  const showModel = next === "model";
+  viewport = showModel ? "model" : "render";
+  if (els.stageModel) els.stageModel.hidden = !showModel;
+  if (els.stageRender) els.stageRender.hidden = showModel;
+  if (showModel) {
+    render.deactivate();
+    modeling.notifyVisible();
+  } else {
+    modeling.deactivate();
+    if (gpuReady) render.activate();
+  }
+}
+
+function handleRenderReady() {
+  gpuReady = true;
+  if (renderEls.hint) renderEls.hint.hidden = true;
+  setOutputAvailable(true);
+  if (viewport === "render") render.activate();
+}
+
+function handleRenderUnavailable(detail) {
+  gpuReady = false;
+  setOutputAvailable(false);
+  setViewport("model");
+  setModelStatus(detail);
+}
+
 const render = createRenderTab({
   canvas: renderEls.canvas,
   els: renderEls,
-  onStatus: setRenderStatus
+  onStatus: setRenderStatus,
+  onReady: handleRenderReady,
+  onUnavailable: handleRenderUnavailable
 });
 
 const modeling = createModelingTab({
@@ -136,44 +179,37 @@ const modeling = createModelingTab({
   onError: setModelError
 });
 
-let currentTab = "model";
+setOutputAvailable(false);
 
-function switchTab(name) {
-  const next = name === "render" ? "render" : "model";
-  currentTab = next;
-  const showRender = next === "render";
-  if (els.tabModel) els.tabModel.setAttribute("aria-selected", String(!showRender));
-  if (els.tabRender) els.tabRender.setAttribute("aria-selected", String(showRender));
-  if (els.panelModel) els.panelModel.hidden = showRender;
-  if (els.panelRender) els.panelRender.hidden = !showRender;
-  if (els.stageModel) els.stageModel.hidden = showRender;
-  if (els.stageRender) els.stageRender.hidden = !showRender;
-  if (showRender) {
-    // 建模页签每次几何变更都已通过 onMesh 交接；这里只负责激活并确保 GPU 就绪。
-    render.activate();
-  } else {
-    render.deactivate();
-    modeling.notifyVisible();
-  }
+if (els.diagnostic) {
+  els.diagnostic.addEventListener("click", () => setViewport("model"));
+}
+if (els.returnRender) {
+  els.returnRender.addEventListener("click", () => {
+    if (!gpuReady) return;
+    setViewport("render");
+  });
 }
 
-if (els.tabModel) els.tabModel.addEventListener("click", () => switchTab("model"));
-if (els.tabRender) els.tabRender.addEventListener("click", () => switchTab("render"));
-
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && currentTab === "model") modeling.notifyVisible();
+  if (document.hidden) return;
+  if (viewport === "model") modeling.notifyVisible();
+  else if (gpuReady) render.activate();
 });
 
-// 建模 / 渲染两个主页签各自再分类；分类只切换显示，不重置 SVG、几何参数或相机状态。
+// 两个检查器各自分类；分类只切换显示，不重置 SVG、几何参数、材质或相机状态。
 mountCategoryTabs();
 
+// 先让成品容器取得真实布局尺寸，再启动 WebGPU 初始化。
+setViewport("render");
+render.activate();
+
 window.__extrude3d = {
-  getState: () => ({ ...modeling.getState(), tab: currentTab }),
-  getInfo: () => ({ tab: currentTab, modeling: modeling.getInfo(), render: render.getInfo() }),
+  getState: () => ({ ...modeling.getState(), viewport }),
+  getInfo: () => ({ viewport, modeling: modeling.getInfo(), render: render.getInfo() }),
   getMesh: () => modeling.getMeshSummary(),
   getMeshSnapshot: () => (modeling.getMeshSnapshot ? modeling.getMeshSnapshot() : null),
-  setTab: (name) => switchTab(name),
-  switchTab,
+  setViewport,
   modeling,
   render,
   scene: modeling.scene,

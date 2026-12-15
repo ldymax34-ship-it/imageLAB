@@ -74,25 +74,9 @@ code {
 .il-head-title span { font-size: 9px; letter-spacing: .18em; color: var(--il-faint); }
 .il-head-meta { font-size: 11px; color: var(--il-muted); }
 
-/* ---------- 页签：建模 / 渲染 ---------- */
+/* ---------- 单工作区：左侧参数 / 中央视口 / 右侧参数 ---------- */
 [hidden] { display: none !important; }
 
-.il-tabs { display: flex; gap: 6px; }
-.il-tab {
-  padding: 5px 16px;
-  border: 1px solid var(--il-line);
-  background: #fff;
-  color: var(--il-muted);
-  cursor: pointer;
-  font-size: 12px;
-  letter-spacing: .06em;
-}
-.il-tab:hover { background: #f0f0f0; }
-.il-tab[aria-selected="true"] {
-  background: var(--il-ink);
-  border-color: var(--il-ink);
-  color: #fff;
-}
 .il-head-meta i {
   display: inline-block;
   width: 5px; height: 5px;
@@ -106,10 +90,17 @@ code {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr) 320px;
   gap: 16px;
   padding: 16px;
   align-items: stretch;
+}
+
+.il-stagecol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
 .il-panel {
@@ -257,6 +248,7 @@ input[type="range"]:disabled { opacity: .45; cursor: not-allowed; }
 .il-stage {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   padding: 0;
@@ -295,12 +287,17 @@ input[type="range"]:disabled { opacity: .45; cursor: not-allowed; }
   color: var(--il-muted);
   overflow-wrap: anywhere;
 }
-.il-status #stats { flex: none; color: var(--il-faint); font-variant-numeric: tabular-nums; }
+.il-status span:last-child { flex: none; color: var(--il-faint); font-variant-numeric: tabular-nums; }
+
+@media (min-width: 1000px) and (max-width: 1199.98px) {
+  .il-main { grid-template-columns: 250px minmax(0, 1fr) 290px; }
+}
 
 @media (max-width: 999.98px) {
   body { height: auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
   .il-main { display: flex; flex-direction: column; height: auto; gap: 14px; padding: 14px; }
-  .il-stage { order: 0; padding: 0; }
+  .il-stagecol { order: 0; }
+  .il-stage { order: 0; flex: none; padding: 0; }
   .il-view { flex: none; height: 58vh; min-height: 300px; }
   .il-panel { order: 1; max-height: none; overflow: visible; }
 }

@@ -189,24 +189,19 @@ const TARGETS = {
   extrude3d: {
     path: "/tools/extrude3d/index.html",
     async setup(page) {
-      // 当前是实现「建模（Three）/ 渲染（vgpu + WebGPU）」双页签的工具：
-      // 切到渲染页签，等 WebGPU 真正就绪后再抓封面（旧 #view-canvas / #export-png 已不存在）。
-      await page.waitForSelector("#tab-render", { timeout: 30000 });
-      await page.click("#tab-render");
-      await page
-        .waitForFunction(
-          () => {
-            const info = window.__extrude3d && window.__extrude3d.getInfo();
-            return !!info && (info.render.ready === true || !!info.render.failed);
-          },
-          { timeout: 60000 }
-        )
-        .catch(() => {});
+      // 单工作区直接进入成品视口：等 WebGPU 真正就绪后再抓封面，不依赖旧主页签。
+      await page.waitForFunction(
+        () => {
+          const info = window.__extrude3d && window.__extrude3d.getInfo();
+          return !!info && (info.render.ready === true || !!info.render.failed);
+        },
+        { timeout: 60000 }
+      );
       const ready = await page.evaluate(() => {
         const info = window.__extrude3d && window.__extrude3d.getInfo();
         return !!(info && info.render.ready === true);
       });
-      if (!ready) throw new Error("渲染页签 WebGPU 未就绪，无法生成真实封面");
+      if (!ready) throw new Error("成品视口 WebGPU 未就绪，无法生成真实封面");
       await sleep(1500);
     },
     exportCat: "output",

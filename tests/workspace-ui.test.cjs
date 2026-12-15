@@ -139,7 +139,7 @@ const PROTECTED_IDS = {
   "extrude3d": [
     "bevel-enabled", "bevel-size", "bevel-size-out", "bevel-thickness", "bevel-thickness-out",
     "depth", "depth-out", "model-canvas", "model-error", "model-reset-view", "model-stats", "model-status",
-    "model-view", "panel-model", "panel-render", "render-bg", "render-bg-black", "render-bg-file",
+    "model-return-render", "model-view", "panel-model", "panel-render", "render-bg", "render-bg-black", "render-bg-file",
     "render-bg-mode", "render-bg-name", "render-bg-pan-note", "render-bg-pan-reset", "render-bg-pan-x",
     "render-bg-pan-x-out", "render-bg-pan-y", "render-bg-pan-y-out", "render-bg-remove", "render-bg-white",
     "render-bg-zoom", "render-bg-zoom-out", "render-canvas", "render-color", "render-dispersion",
@@ -149,8 +149,8 @@ const PROTECTED_IDS = {
     "render-light-intensity-out", "render-material", "render-metallic", "render-metallic-out",
     "render-optical", "render-optical-out", "render-refraction", "render-refraction-out",
     "render-reset-view", "render-roughness", "render-roughness-out",
-    "render-stats", "render-status", "render-transparent", "render-view", "sample", "smoothness",
-    "smoothness-out", "stage-model", "stage-render", "svg-file", "svg-name", "tab-model", "tab-render"
+    "render-diagnostic-view", "render-stats", "render-status", "render-transparent", "render-view", "sample", "smoothness",
+    "smoothness-out", "stage-model", "stage-render", "svg-file", "svg-name"
   ]
 };
 
@@ -180,7 +180,7 @@ const htmlOf = (tool) => {
   return parsed.get(tool);
 };
 
-test("6 个目标工具的改版后 HTML 都保留全部原有控件 id（各一份）", () => {
+test("6 个目标工具的改版后 HTML 都保留需要沿用的控件 id（各一份；extrude3d 旧主页签除外）", () => {
   for (const [tool, ids] of Object.entries(PROTECTED_IDS)) {
     const root = htmlOf(tool);
     const missing = ids.filter((id) => countId(root, id) === 0);
@@ -303,12 +303,12 @@ test("分类导航辅助文件只做显示切换、不重建或重置控件", ()
   }
 });
 
-test("extrude3d 重建模 / 渲染主页签，检查器内再分类且不改变状态同步", () => {
+test("extrude3d 单工作区：左导入几何 / 中成品视口 / 右四组参数，旧主页签已移除", () => {
   const root = htmlOf("extrude3d");
-  const html = read("tools/extrude3d/index.html");
-  for (const id of ["tab-model", "tab-render", "panel-model", "panel-render", "stage-model", "stage-render"]) {
+  for (const id of ["panel-model", "panel-render", "stage-model", "stage-render", "render-diagnostic-view", "model-return-render"]) {
     assert.equal(countId(root, id), 1, `extrude3d 缺少 #${id}`);
   }
+  assert.equal(countId(root, "tab-model") + countId(root, "tab-render"), 0, "extrude3d 不应保留旧主页签");
   const modelImport = findByAttr(root, "data-catpanel", "import")[0];
   const modelGeometry = findByAttr(root, "data-catpanel", "geometry")[0];
   assert.ok(hasAncestor(findById(root, "sample"), (n) => n === modelImport), "内置样例应在建模-导入分类");
@@ -321,10 +321,13 @@ test("extrude3d 重建模 / 渲染主页签，检查器内再分类且不改变�
   assert.ok(hasAncestor(findById(root, "render-light-intensity"), (n) => n === light), "灯光应在渲染-灯光分类");
   assert.ok(hasAncestor(findById(root, "render-bg"), (n) => n === background), "背景应在渲染-背景分类");
   assert.ok(hasAncestor(findById(root, "render-export-png"), (n) => n === output), "导出应在渲染-输出分类");
-  // 主页签仍由原有逻辑同步，不存在第二套渲染分支。
+  const html = read("tools/extrude3d/index.html");
+  assert.ok(html.indexOf('id="panel-model"') < html.indexOf('class="il-stagecol"'), "左检查器在中央舞台之前");
+  assert.ok(html.indexOf('class="il-stagecol"') < html.indexOf('id="panel-render"'), "右检查器在中央舞台之后");
   const main = read("tools/extrude3d/main.js");
   assert.ok(main.includes("mountCategoryTabs"), "extrude3d 应初始化分类导航");
   assert.ok(/render\.setMesh\(snapshot\)/.test(main), "建模到渲染的网格交接保持不变");
+  assert.ok(!/switchTab|currentTab/.test(main), "分类切换只由共享导航处理，不触发渲染器激活");
 });
 
 test("extrude3d 重置视图位于渲染画布工具栏并复用 render-reset-view", () => {

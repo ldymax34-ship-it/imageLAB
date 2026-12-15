@@ -5,6 +5,8 @@
 生成纹理、处理图片、探索材质。调好参数，直接出图。14 个内置工具在本地处理素材、不上传。
 
 一个**纯静态、纯前端**的图像设计工具箱：首页 `index.html` + `tools/<id>/` 下的独立工具网页。
+
+> **2026-12-15 当前 3D 架构**：`tools/extrude3d` 已改为单工作区——左侧导入 / 几何，中央成品视口，右侧材质 / 灯光 / 背景 / 输出；旧的建模 / 渲染主页签已移除，灰模只作临时诊断与 WebGPU 不可用时的回退，缺 WebGPU 时成品导出保持禁用。实现侧 Node 自检通过；A1–A8 的真实浏览器 / GPU 验收仍待 Codex 独立执行。
 内置工具只在本地浏览器里处理素材，不上传；没有数据库、没有账号、没有服务端渲染、也没有运行时远程模型或 API。
 首页另登记 **5 个外部网站入口，只做跳转**（外部网站内容由对方提供，本项目不部署、不复制源码 / 字体 / 素材、
 不 iframe、不引入运行时外部请求；其中 4 个有验收方从公开官网当前页面截取、保存进本仓库的本地 PNG 缩略图，
@@ -18,7 +20,7 @@ npm install          # 安装依赖（three / @visant/extrude3d / @paper-design/
 npm run dev          # 开发服务器 http://127.0.0.1:5177
 npm run build        # 构建完整静态产物到 dist/
 npm run serve        # 本地静态服务器打开 dist（http://127.0.0.1:4890）
-npm test             # 纯 Node：纹理间 4 套测试（34 项）+ 本地服务器自检 + 双页签静态自检 + scripts/check.mjs + tests/workspace-ui.test.cjs（工作台 UI 静态自检 10 项）
+npm test             # 纯 Node：83 项 Node 测试（含 SVG 转 3D 单工作区 / 颜色 / 光束 / vgpu 管线）+ scripts/check.mjs 63 项静态检查
 npm run check        # 纯 Node 静态自检（入口、远程资源、字节一致性、许可、清单对齐）
 npm run fixtures     # 重新生成测试素材
 ```
@@ -49,7 +51,7 @@ macOS 用户可以直接双击 **`启动图像实验室.command`**：会自动�
 | `tools/texture/` | 纹理生成器 | `tools/texture/index.html` | 点阵渐变与曲线纹理，参数化无缝图案 | PNG / SVG / 参数 JSON | 已通过浏览器验收 |
 | `tools/pixelit/` | 像素画 | `tools/pixelit/index.html` | 上传图片像素化，像素尺寸 / 调色板 / 灰度 | PNG | 已通过浏览器验收 |
 | `tools/image-to-ascii/` | 字符画 | `tools/image-to-ascii/index.html` | 图片转字符画，保留明暗关系 | PNG | 已通过浏览器验收 |
-| `tools/extrude3d/` | SVG 转 3D | `tools/extrude3d/index.html` | **建模 / 渲染双页签**：建模页签用 Three.js 做 SVG 挤出（厚度 / 倒角按最大平面边长百分比、平滑度、原生圆角立方体默认）与中性灰诊断预览；渲染页签用 vgpu / WebGPU 接收同一份 position / normal / uv / index 网格与**归一化二维外轮廓**，提供 7 个中文材质预设（透明玻璃 / 磨砂玻璃 / 彩色亚克力 / 塑料 / 陶瓷 / 金属 / 镀铬）、**色散范围 / 色彩强度 / 折射变形三个设计师参数（0–200%）**、**「色散光束」开关（白光穿过当前 SVG 模型，含光束方向 / 位置 / 强度）**、棚拍灯光与环境、纯色（黑 / 白快速预设 + 自定义颜色，默认白）/ 棚拍渐变 / 背景图片（居中 cover、1×–3× 缩放、横向 / 纵向平移）、独立镜头 | PNG（渲染页签当前帧，可选透明背景） | 本轮 91/91 已由 Codex 真实 Chrome WebGPU 验收（0 页面错误） |
+| `tools/extrude3d/` | SVG 转 3D | `tools/extrude3d/index.html` | **单工作区**：左侧导入 / 几何用 Three.js 做 SVG 挤出（厚度 / 倒角按最大平面边长百分比、平滑度、原生圆角立方体默认）与中性灰诊断回退；中央成品视口用 vgpu / WebGPU 接收同一份 position / normal / uv / index 网格与**归一化二维外轮廓**，提供 7 个中文材质预设（透明玻璃 / 磨砂玻璃 / 彩色亚克力 / 塑料 / 陶瓷 / 金属 / 镀铬）、**色散范围 / 色彩强度 / 折射变形三个设计师参数（0–200%）**、**「色散光束」开关（白光穿过当前 SVG 模型，含光束方向 / 位置 / 强度）**、棚拍灯光与环境、纯色（黑 / 白快速预设 + 自定义颜色，默认白）/ 棚拍渐变 / 背景图片（居中 cover、1×–3× 缩放、横向 / 纵向平移）、独立镜头；右侧承载材质 / 灯光 / 背景 / 输出 | PNG（成品视口当前帧，可选透明背景） | 2026-12-15 单工作区实现自检通过；A1–A8 浏览器 / GPU 验收待 Codex（历史 91/91 为旧双页签基线） |
 | `tools/image-to-pixel/` | 图片抖动 | `tools/image-to-pixel/index.html` | 像素化 + 7 种抖动 + 数组调色板 | PNG | 已通过浏览器验收（34 项） |
 | `tools/shaders-logo/` | 标志材质 | `tools/shaders-logo/index.html` | 液态金属等着色器 Logo / 图片遮罩 | PNG（单帧） | 已通过浏览器验收（19 项） |
 | `tools/shaders-bg/` | 动态背景 | `tools/shaders-bg/index.html` | 动态背景效果集 | PNG（单帧） | 已通过浏览器验收（8 效果 / 参数 / 单帧 PNG） |
@@ -75,7 +77,7 @@ macOS 用户可以直接双击 **`启动图像实验室.command`**：会自动�
   `assets/workspace.js`（`mountCategoryTabs`，只切换 `hidden`，不重建控件、不重置参数 / 素材 / 当前帧 / 相机）。
 - 分类：shader 三工具「素材 / 效果 / 构图 / 输出」（动态背景无素材输入，运行时隐藏空分类）；
   `wave-grid`「图形 / 外观 / 动效 / 输出」；`ascii-motion`「图形 / 外观 / 动效 / 输出」；
-  `extrude3d` 保留顶部「建模 / 渲染」主页签，建模内「导入 / 几何」、渲染内「材质 / 灯光 / 背景 / 输出」。
+  `extrude3d` 原顶部「建模 / 渲染」主页签已在 2026-12-15 单工作区整合中移除：左侧「导入 / 几何」，右侧「材质 / 灯光 / 背景 / 输出」，中央只有成品 / 诊断二选一的活动视口。
 - `extrude3d` 渲染画布右上角新增「重置视图」入口（复用原 `render-reset-view`，恢复摄像机位置、
   观察中心与模型默认构图，点击后 `controls.update()` 并提示「摄像机与模型构图已重置」）；建模画布
   工具栏同样放置原有「重置视角」。
@@ -90,7 +92,7 @@ macOS 用户可以直接双击 **`启动图像实验室.command`**：会自动�
   `wave-grid` **51/51**，全部 0 页面错误。
 
 
-> **SVG 转 3D 双页签（2026-10-14，用户专项授权）**：`tools/extrude3d` 分为「建模」与「渲染」两个页签。
+> **SVG 转 3D 双页签（2026-10-14 历史架构；2026-12-15 已由单工作区取代）**：`tools/extrude3d` 曾分为「建模」与「渲染」两个页签。
 > 建模页签用 Three.js 只做 SVG 导入与安全校验、`ExtrudeGeometry` / 原生圆角立方体、厚度 / 倒角 / 平滑度，
 > 以及**固定中性灰**诊断预览；它把同一份 `position / normal / uv / index` 网格在内存中交给渲染页签。
 > 渲染页签用 `vgpu@0.6.0`（MIT，WebGPU）负责材质、灯光、背景、镜头与当前帧 PNG 导出，首批只有
@@ -256,7 +258,7 @@ CHANGELOG.md               变更记录
 | 大部分工具 | 任意现代浏览器 |
 | 着色器工具（WebGL2） | Chrome / Edge / Firefox / Safari 支持 WebGL2 的版本 |
 | `tools/psychos`（图片拼贴） | 需要 **WebGPU**，且必须在 `http://127.0.0.1` 或 HTTPS 这类安全上下文下打开 |
-| `tools/extrude3d`（SVG 转 3D） | 建模页签任意现代浏览器；**渲染页签**需要 **WebGPU** 与安全上下文（`http://127.0.0.1` / HTTPS）。WebGPU 不可用时渲染页签显示中文提示，建模页签仍可用 |
+| `tools/extrude3d`（SVG 转 3D） | 灰模诊断任意现代浏览器；**成品视口与 PNG 导出**需要 **WebGPU** 与安全上下文（`http://127.0.0.1` / HTTPS）。WebGPU 不可用时自动切到灰模诊断并显示中文提示，成品输出禁用 |
 | `tools/fui-scatter`（矢量图层散布） | 任意现代浏览器（Canvas 2D；**不需要** WebGPU / WebGL2）。本地构图预设使用浏览器 IndexedDB |
 
 ## 测试与验收
@@ -274,7 +276,7 @@ CHROME_PATH=/path/to/chrome npm run smoke
 ```
 
 浏览器验收开关默认关闭，实现侧误跑会直接提示并以退出码 `2` 结束。
-Node 侧不受影响：`npm run build`、`npm test`（纹理间 4 套 Node 测试共 34 项 + 本地服务器自检 + 双页签 / 颜色空间 / vgpu 管线 / 工作台 UI 静态自检 + `scripts/check.mjs`）照常可跑。
+Node 侧不受影响：`npm run build`、`npm test`（当前 83 项 Node 测试 + `scripts/check.mjs` 63 项静态检查）照常可跑。
 详见 [tests/README.md](tests/README.md)。
 
 > 说明：仓库根 `package.json` **不设** `"type": "module"`——`tools/texture` 的那份 Node 测试套件是

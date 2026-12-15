@@ -1,11 +1,10 @@
 /**
- * tools/extrude3d · SVG 转 3D 双页签 smoke
+ * tools/extrude3d · SVG 转 3D 单工作区 smoke
  *
  * 职责（最终架构）：
- *   - 建模页签（Three.js）：SVG 导入 / 安全校验 / 厚度 / 倒角 / 平滑度 / 中性灰诊断预览，
- *     产出 position / normal / uv / index 标准网格；
- *   - 渲染页签（vgpu + WebGPU）：7 个中文材质预设、灯光、背景、镜头、当前帧 PNG 导出；
- *   - 不再有 38 个 Three.js 材质预设、表面贴图与 Three 最终渲染控件。
+ *   - 左侧检查器（Three.js）：SVG 导入 / 安全校验 / 厚度 / 倒角 / 平滑度；灰模仅作诊断回退；
+ *   - 中央成品视口（vgpu + WebGPU）：7 个中文材质预设、灯光、背景、镜头、当前帧 PNG 导出；
+ *   - 右侧检查器承载材质 / 灯光 / 背景 / 输出；不保留旧的建模 / 渲染主页签。
  *
  * 覆盖：HTTP 200 / 0 外部请求 / 0 console 错误；默认立方体与中性灰诊断材质；建模→渲染网格交接
  * （GPU 未初始化时也保存摘要）；厚度按 bounds Z / thickness 判定（不用顶点数）；SVG 安全闸门
@@ -24,7 +23,7 @@ import { join, resolve } from "node:path";
 import { ROOT, pngInfo } from "../harness.mjs";
 
 export const id = "extrude3d";
-export const title = "SVG 转 3D（建模 / 渲染双页签）";
+export const title = "SVG 转 3D（单工作区）";
 export const gpu = "webgpu";
 
 const PRESET_IDS = ["glass", "frosted-glass", "acrylic", "plastic", "ceramic", "metal", "chrome"];
@@ -270,6 +269,27 @@ function waitRejected(page, pattern, timeout = 20000) {
 async function uploadSvg(page, file) {
   const input = await page.$("#svg-file");
   await input.uploadFile(file);
+}
+
+async function showCategory(page, cat) {
+  await page.$eval(`[data-cat="${cat}"]`, (node) => node.click());
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
+
+async function openModelDiagnostic(page, sleep) {
+  const alreadyVisible = await page.evaluate(() => !document.getElementById("stage-model").hidden);
+  if (alreadyVisible) return false;
+  await page.click("#render-diagnostic-view");
+  await sleep(300);
+  return true;
+}
+
+async function closeModelDiagnostic(page, switched, sleep) {
+  if (!switched) return;
+  const ready = await page.evaluate(() => window.__extrude3d.getInfo().render.ready);
+  if (!ready) return;
+  await page.click("#model-return-render");
+  await sleep(300);
 }
 
 async function readMesh(page) {
@@ -583,7 +603,7 @@ export async function run({ page, base, downloads, check, sleep }) {
     const info = api.getInfo();
     const snapshot = api.getMeshSnapshot();
     return {
-      tab: info.tab,
+      viewport: info.viewport,
       modeling: info.modeling,
       render: { ready: info.render.ready, failed: info.render.failed, mesh: info.render.mesh, hasGpuGeometry: info.render.hasGpuGeometry },
       name: document.getElementById("svg-name").textContent.trim(),
@@ -597,7 +617,7 @@ export async function run({ page, base, downloads, check, sleep }) {
         }
     };
   });
-  check.ok("默认停在建模页签", boot.tab === "model");
+  check.ok("默认进入单工作区（成品视口激活，失败时才回退灰模）", ["render", "model"].includes(boot.viewport));
   check.ok(
     "默认展示原生真实立方体并生成几何",
     boot.modeling.source === "cube" && boot.sample === "cube" && boot.name.includes("立方体") && boot.modeling.vertexCount > 0,
@@ -617,12 +637,10 @@ export async function run({ page, base, downloads, check, sleep }) {
     JSON.stringify(boot.snapshot)
   );
   check.ok(
-    "WebGPU 尚未初始化时渲染页签已保存建模网格摘要（状态同步先于 GPU）",
-    boot.render.ready === false &&
-      boot.render.failed === null &&
-      boot.render.hasGpuGeometry === false &&
-      boot.render.mesh &&
-      boot.render.mesh.vertexCount === boot.modeling.vertexCount,
+    "成品区先收到建模交接的网格摘要（GPU 未就绪也不丢首个快照）",
+    boot.render.mesh &&
+      boot.render.mesh.vertexCount === boot.modeling.vertexCount &&
+      boot.render.mesh.source === boot.modeling.source,
     `ready=${boot.render.ready} hasGpuGeometry=${boot.render.hasGpuGeometry} mesh=${JSON.stringify(boot.render.mesh && { v: boot.render.mesh.vertexCount })}`
   );
 
@@ -953,16 +971,24 @@ export async function run({ page, base, downloads, check, sleep }) {
 
   /* ================================================ 渲染页签 / WebGPU */
 
-  await page.click("#tab-render");
-  await sleep(400);
-  const switched = await page.evaluate(() => ({
-    renderSelected: document.getElementById("tab-render").getAttribute("aria-selected"),
-    modelHidden: document.getElementById("panel-model").hidden,
-    canvasVisible: !document.getElementById("stage-render").hidden
-  }));
+  const layout = await page.evaluate(() => {
+    const stages = [...document.querySelectorAll(".il-stage")].filter((n) => !n.hidden);
+    return {
+      hasLegacyTabs: !!document.getElementById("tab-model") || !!document.getElementById("tab-render"),
+      modelPanelVisible: !document.getElementById("panel-model").hidden,
+      renderPanelVisible: !document.getElementById("panel-render").hidden,
+      visibleStageIds: stages.map((n) => n.id),
+      viewport: window.__extrude3d.getInfo().viewport
+    };
+  });
   check.ok(
-    "切到渲染页签后面板与画布可见",
-    switched.renderSelected === "true" && switched.modelHidden === true && switched.canvasVisible === true
+    "单工作区两侧参数常驻且同一时间只有一个交互视口",
+    !layout.hasLegacyTabs &&
+      layout.modelPanelVisible &&
+      layout.renderPanelVisible &&
+      layout.visibleStageIds.length === 1 &&
+      layout.visibleStageIds[0] === (layout.viewport === "model" ? "stage-model" : "stage-render"),
+    JSON.stringify(layout)
   );
 
   /* ---------- 渲染画布工具栏：重置视图（复用 render-reset-view） ---------- */
@@ -1000,17 +1026,95 @@ export async function run({ page, base, downloads, check, sleep }) {
 
   if (!render.ready) {
     const hint = await page.$eval("#render-hint", (n) => ({ hidden: n.hidden, text: n.textContent.trim() }));
-    check.ok("WebGPU 不可用时显示中文提示且建模页签仍可用", !hint.hidden && /WebGPU/.test(hint.text), hint.text);
-    const stillThere = await page.evaluate(() => {
-      window.__extrude3d.setTab("model");
-      return window.__extrude3d.getInfo().modeling.vertexCount > 0;
-    });
-    check.ok("切回建模页签不丢几何参数", stillThere);
+    check.ok("WebGPU 不可用时显示中文提示", !hint.hidden && /WebGPU/.test(hint.text), hint.text);
+    const fallback = await page.evaluate(() => ({
+      viewport: window.__extrude3d.getInfo().viewport,
+      modelVisible: !document.getElementById("stage-model").hidden,
+      renderHidden: document.getElementById("stage-render").hidden,
+      exportDisabled: document.getElementById("render-export-png").disabled,
+      returnDisabled: document.getElementById("model-return-render").disabled,
+      verts: window.__extrude3d.getInfo().modeling.vertexCount,
+      modelCanvasVisible: document.getElementById("model-canvas").getBoundingClientRect().height > 0
+    }));
+    check.ok(
+      "缺 WebGPU 时自动切到可见灰模诊断并保留几何",
+      fallback.viewport === "model" && fallback.modelVisible && fallback.renderHidden && fallback.modelCanvasVisible && fallback.verts > 0,
+      JSON.stringify(fallback)
+    );
+    check.ok(
+      "缺 WebGPU 时禁用成品导出与返回成品入口，不能用灰模冒充成品",
+      fallback.exportDisabled && fallback.returnDisabled,
+      JSON.stringify(fallback)
+    );
   } else {
     check.ok(
-      "WebGPU 就绪时渲染页签持有已上传网格",
+      "WebGPU 就绪时成品视口持有已上传网格",
       render.hasGpuGeometry === true && render.mesh && render.mesh.vertexCount > 0,
       `mesh=${render.mesh && render.mesh.vertexCount}`
+    );
+
+    /* ---------- 灰模诊断是临时兼容视图，来回切换不丢几何 / 材质 / 机位 ---------- */
+    const beforeDiagnostic = await page.evaluate(() => {
+      const info = window.__extrude3d.getInfo();
+      return {
+        viewport: info.viewport,
+        name: document.getElementById("svg-name").textContent.trim(),
+        model: info.modeling,
+        render: { cameraDistance: info.render.cameraDistance, preset: info.render.preset, state: info.render.state }
+      };
+    });
+    await page.click("#render-diagnostic-view");
+    await sleep(350);
+    const diagnostic = await page.evaluate(() => {
+      const info = window.__extrude3d.getInfo();
+      const visibleStages = [...document.querySelectorAll(".il-stage")].filter((n) => !n.hidden).map((n) => n.id);
+      return {
+        viewport: info.viewport,
+        visibleStages,
+        modelVisible: !document.getElementById("stage-model").hidden,
+        renderHidden: document.getElementById("stage-render").hidden,
+        modelCanvasHeight: document.getElementById("model-canvas").getBoundingClientRect().height,
+        render: { cameraDistance: info.render.cameraDistance, preset: info.render.preset },
+        name: document.getElementById("svg-name").textContent.trim()
+      };
+    });
+    check.ok(
+      "灰模诊断切换后只显示一个可见视口，状态不重置",
+      diagnostic.viewport === "model" &&
+        diagnostic.visibleStages.length === 1 &&
+        diagnostic.visibleStages[0] === "stage-model" &&
+        diagnostic.modelVisible &&
+        diagnostic.renderHidden &&
+        diagnostic.modelCanvasHeight > 0 &&
+        diagnostic.name === beforeDiagnostic.name &&
+        diagnostic.render.preset === beforeDiagnostic.render.preset &&
+        Math.abs(diagnostic.render.cameraDistance - beforeDiagnostic.render.cameraDistance) < 0.01,
+      JSON.stringify(diagnostic)
+    );
+    await page.click("#model-return-render");
+    await sleep(400);
+    const afterDiagnostic = await page.evaluate(() => {
+      const info = window.__extrude3d.getInfo();
+      return {
+        viewport: info.viewport,
+        renderHidden: document.getElementById("stage-render").hidden,
+        modelHidden: document.getElementById("stage-model").hidden,
+        name: document.getElementById("svg-name").textContent.trim(),
+        cameraDistance: info.render.cameraDistance,
+        preset: info.render.preset,
+        verts: info.modeling.vertexCount
+      };
+    });
+    check.ok(
+      "返回成品视图保留 SVG / 几何 / 材质 / 机位",
+      afterDiagnostic.viewport === "render" &&
+        !afterDiagnostic.renderHidden &&
+        afterDiagnostic.modelHidden &&
+        afterDiagnostic.name === beforeDiagnostic.name &&
+        afterDiagnostic.preset === beforeDiagnostic.render.preset &&
+        afterDiagnostic.verts === beforeDiagnostic.model.vertexCount &&
+        Math.abs(afterDiagnostic.cameraDistance - beforeDiagnostic.render.cameraDistance) < 0.01,
+      JSON.stringify(afterDiagnostic)
     );
 
     /* ---------- 7 个中文材质预设（真实 GPU 渲染） ---------- */
@@ -1018,7 +1122,7 @@ export async function run({ page, base, downloads, check, sleep }) {
       nodes.map((n) => ({ value: n.value, label: (n.textContent || "").trim() }))
     );
     check.ok(
-      "渲染页签正好 7 个中文材质预设",
+      "成品区正好 7 个中文材质预设",
       presetOptions.length === 7 &&
         PRESET_IDS.every((id) => presetOptions.some((o) => o.value === id)) &&
         PRESET_LABELS.every((label) => presetOptions.some((o) => o.label === label)),
@@ -1360,18 +1464,17 @@ export async function run({ page, base, downloads, check, sleep }) {
     }));
     check.ok("移除背景后回到纯色模式", bgRemoved.mode === "pure" && bgRemoved.name.includes("未使用"), JSON.stringify(bgRemoved));
 
-    // 切回建模页签不丢几何参数
-    await page.click("#tab-model");
-    await sleep(400);
+    // 临时切到灰模诊断再返回，不丢几何参数与机位
+    const openedForState = await openModelDiagnostic(page, sleep);
     const backToModel = await page.evaluate(() => ({
-      tab: window.__extrude3d.getInfo().tab,
+      viewport: window.__extrude3d.getInfo().viewport,
       name: document.getElementById("svg-name").textContent.trim(),
       state: window.__extrude3d.getState(),
       verts: window.__extrude3d.getInfo().modeling.vertexCount
     }));
     check.ok(
-      "切回建模页签保留 SVG / 厚度 / 倒角参数与几何",
-      backToModel.tab === "model" &&
+      "灰模诊断保留 SVG / 厚度 / 倒角参数与几何",
+      backToModel.viewport === "model" &&
         backToModel.name.includes("hex-nest.svg") &&
         backToModel.state.depth === 42 &&
         backToModel.state.bevelSize === 4 &&
@@ -1379,12 +1482,13 @@ export async function run({ page, base, downloads, check, sleep }) {
         backToModel.verts > 0,
       `name=${backToModel.name} depth=${backToModel.state.depth} verts=${backToModel.verts}`
     );
+    await closeModelDiagnostic(page, openedForState, sleep);
   }
 
   /* ============================== 色散光束：白光穿过当前用户 SVG 模型 */
 
-  await page.click("#tab-render");
-  await sleep(400);
+  await showCategory(page, "material");
+  await sleep(300);
   await setControl(page, "render-material", "glass", "change");
   await sleep(400);
 
@@ -1435,12 +1539,9 @@ export async function run({ page, base, downloads, check, sleep }) {
     return count ? sum / count : 0;
   };
   const loadBeamSvg = async (file) => {
-    await page.click("#tab-model");
-    await sleep(300);
     await uploadSvg(page, file);
     await waitModelled(page);
-    await page.click("#tab-render");
-    await sleep(500);
+    await sleep(600);
   };
   const beamInfo = () =>
     page.evaluate(() => {
@@ -1645,13 +1746,13 @@ export async function run({ page, base, downloads, check, sleep }) {
       cameraDistance: info.render.cameraDistance
     };
   });
-  await page.click("#tab-model");
-  await sleep(300);
+  await showCategory(page, "geometry");
+  await sleep(200);
   await setControl(page, "depth", "60", "input");
   await sleep(700);
   const editedShadow = await sampleCanvasShot(page, "#render-canvas", 48);
-  await page.click("#tab-render");
-  await sleep(800);
+  await showCategory(page, "material");
+  await sleep(700);
   const afterEdit = await page.evaluate(() => {
     const info = window.__extrude3d.getInfo();
     return {
@@ -1662,7 +1763,7 @@ export async function run({ page, base, downloads, check, sleep }) {
     };
   });
   check.ok(
-    "切换页签 / 调厚度后光束开关与三个参数都不丢，且仍作用于当前 SVG",
+    "同一工作区切参数组 / 调厚度后光束开关与三个参数都不丢，且仍作用于当前 SVG",
     afterEdit.state.beam === true &&
       afterEdit.state.dispersionRange === beforeEdit.state.dispersionRange &&
       afterEdit.state.chroma === beforeEdit.state.chroma &&

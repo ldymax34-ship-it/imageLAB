@@ -10,7 +10,7 @@ Node 单测与构建不受影响：
 
 ```bash
 npm run build     # 正常
-npm test          # 正常（纯 Node：纹理间 4 套测试共 34 项 + tests/serve.test.cjs 服务器自检 + tests/extrude3d-tabs.test.cjs 双页签静态自检 + tests/extrude3d-color.test.cjs 颜色空间自检 + tests/extrude3d-pipeline.test.mjs（vgpu 官方 mock adapter 的 API 合约）+ tests/workspace-ui.test.cjs 工作台 UI 静态自检 + scripts/check.mjs 静态自检）
+npm test          # 正常（纯 Node：纹理间 4 套测试共 34 项 + tests/serve.test.cjs 服务器自检 + tests/extrude3d-tabs.test.cjs 单工作区静态自检 + tests/extrude3d-color.test.cjs 颜色空间自检 + tests/extrude3d-pipeline.test.mjs（vgpu 官方 mock adapter 的 API 合约）+ tests/workspace-ui.test.cjs 工作台 UI 静态自检 + scripts/check.mjs 静态自检）
 ```
 
 > 2026-10-15 玻璃前后表面 / 光束层级修复轮（仅 `tools/extrude3d` 与测试）：

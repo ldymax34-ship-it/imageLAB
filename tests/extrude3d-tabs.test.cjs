@@ -1,8 +1,9 @@
 /**
- * SVG 转 3D 双页签 · 纯 Node / 静态自检（不操作浏览器）
+ * SVG 转 3D 单工作区 · 纯 Node / 静态自检（不操作浏览器）
  *
- * 覆盖：双页签结构、38 个 Three 材质预设与 Three 最终渲染控件已移除、7 个中文渲染预设、
- * WebGPU 不可用中文提示、建模→渲染网格交接结构、vgpu 精确版本与许可、构建产物不含旧材质库。
+ * 覆盖：三栏单工作区与唯一活动视口、参数分类独立切换、38 个 Three 材质预设与 Three 最终渲染
+ * 控件已移除、7 个中文渲染预设、WebGPU 不可用灰模回退与输出禁用、建模→渲染网格交接结构、
+ * vgpu 精确版本与许可、构建产物不含旧材质库。
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -17,13 +18,38 @@ const modelingJs = read("tools/extrude3d/modeling.js");
 const renderJs = read("tools/extrude3d/render-vgpu.js");
 const pkg = JSON.parse(read("package.json"));
 
-test("双页签：建模 / 渲染面板与画布都在同一页", () => {
-  for (const id of ["tab-model", "tab-render", "panel-model", "panel-render", "stage-model", "stage-render", "model-canvas", "render-canvas"]) {
+test("单工作区：左导入几何 / 中成品视口 / 右材质灯光背景输出，旧主页签已移除", () => {
+  for (const id of ["panel-model", "panel-render", "stage-model", "stage-render", "model-canvas", "render-canvas", "render-diagnostic-view", "model-return-render"]) {
     assert.ok(html.includes(`id="${id}"`), `index.html 缺少 #${id}`);
   }
-  assert.match(mainJs, /switchTab/);
+  assert.ok(!html.includes('id="tab-model"') && !html.includes('id="tab-render"'), "不应保留旧建模 / 渲染主页签");
+  assert.ok(/id="stage-render" hidden/.test(html), "初始先显示灰模以取得有效尺寸，成品视口随后显示并初始化");
+  assert.ok(!/id="stage-model"[^>]*hidden/.test(html), "灰模作为首个有效尺寸容器先显示");
+  assert.match(html, /id="panel-model"[^>]*data-catscope/, "左侧检查器需要参数分类作用域");
+  assert.match(html, /id="panel-render"[^>]*data-catscope/, "右侧检查器需要参数分类作用域");
+  assert.ok(html.indexOf('id="panel-model"') < html.indexOf('class="il-stagecol"'), "左侧检查器应在中央视口之前");
+  assert.ok(html.indexOf('class="il-stagecol"') < html.indexOf('id="panel-render"'), "成品视口应在右侧检查器之前");
   assert.match(mainJs, /createModelingTab/);
   assert.match(mainJs, /createRenderTab/);
+  assert.ok(!/switchTab|currentTab/.test(mainJs), "参数分类切换不得再复用旧主页签激活逻辑");
+  assert.match(mainJs, /mountCategoryTabs\(\)/, "两个检查器共用分类切换辅助");
+  assert.match(mainJs, /onMesh: \(snapshot\) => render\.setMesh\(snapshot\)/, "网格交接保持不变");
+  assert.ok(mainJs.lastIndexOf('mountCategoryTabs();') < mainJs.lastIndexOf('render.activate();'), "先挂载分类切换，再激活成品渲染");
+});
+
+test("单工作区生命周期：灰模按需、首帧先交接、WebGPU 失败回退且禁用输出", () => {
+  assert.match(mainJs, /function setViewport\(next\)/, "需要独立视口切换函数");
+  assert.match(mainJs, /setViewport\("render"\);[\s\S]*render\.activate\(\);/, "容器显示后再启动 WebGPU 初始化");
+  assert.match(mainJs, /onUnavailable: handleRenderUnavailable/);
+  assert.match(mainJs, /onReady: handleRenderReady/);
+  assert.match(mainJs, /function handleRenderUnavailable[\s\S]*setOutputAvailable\(false\)[\s\S]*setViewport\("model"\)/, "缺 WebGPU 时回退灰模并禁用输出");
+  assert.match(mainJs, /function handleRenderReady[\s\S]*setOutputAvailable\(true\)/, "GPU 就绪后才启用成品输出");
+  assert.match(html, /id="render-export-png"[^>]*disabled/, "初始输出禁用，不能导出灰模冒充成品");
+  assert.match(html, /id="model-return-render"[^>]*disabled/, "WebGPU 未就绪时不允许返回空白成品视口");
+  assert.match(modelingJs, /function schedule\(\)[\s\S]*active && !document\.hidden/, "灰模隐藏或后台时不调度 RAF");
+  assert.match(modelingJs, /deactivate\(\)[\s\S]*cancelAnimationFrame/, "灰模隐藏时停止循环");
+  assert.match(renderJs, /function tick\(\)[\s\S]*raf = 0;[\s\S]*if \(disposed \|\| !active\) return;/, "成品渲染停用后不再空转");
+  assert.match(renderJs, /deactivate\(\)[\s\S]*cancelAnimationFrame/, "成品隐藏时取消 RAF");
 });
 
 test("旧的 38 个 Three.js 材质预设与最终渲染控件已从 UI / 运行时移除", () => {
@@ -46,13 +72,15 @@ test("渲染页签正好 7 个中文材质预设，不恢复 38 个", () => {
   assert.ok(!/diamond|pearl|obsidian|holographic|liquidChrome|soapBubble/.test(renderJs), "不应恢复旧预设");
 });
 
-test("WebGPU 不可用时渲染页签给出明确中文提示，建模页签仍可用", () => {
+test("WebGPU 不可用时给出明确中文提示并切到灰模，成品输出不可用", () => {
   assert.match(renderJs, /navigator\.gpu/);
   assert.match(renderJs, /不支持 WebGPU/);
-  assert.match(renderJs, /建模页签仍可正常使用/);
+  assert.match(renderJs, /已切到灰模诊断/);
+  assert.match(renderJs, /成品输出暂不可用/);
   assert.ok(html.includes('id="render-hint"'));
   assert.match(mainJs, /render\.activate\(\)/);
   assert.match(mainJs, /render\.deactivate\(\)/);
+  assert.match(mainJs, /gpuReady/);
 });
 
 test("建模→渲染网格交接结构为 position / normal / uv / index", () => {

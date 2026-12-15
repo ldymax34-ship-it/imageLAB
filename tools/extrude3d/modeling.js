@@ -723,9 +723,14 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
     input.value = String(state[key]);
   }
 
+  let active = true;
+  let raf = 0;
+
   function resize() {
-    const width = Math.max(1, els.view.clientWidth);
-    const height = Math.max(1, els.view.clientHeight);
+    const width = els.view.clientWidth;
+    const height = els.view.clientHeight;
+    // 灰模隐藏在成品视图后时容器尺寸为 0，不用 1×1 伪造尺寸；显示后 notifyVisible 再校正。
+    if (!width || !height) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
@@ -735,11 +740,16 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
     renderFrame();
   }
 
+  function schedule() {
+    if (!raf && active && !document.hidden) raf = requestAnimationFrame(tick);
+  }
+
   function tick() {
-    requestAnimationFrame(tick);
-    if (document.hidden) return;
+    raf = 0;
+    if (!active || document.hidden) return;
     const controlsChanged = controls.update();
     if (renderDirty || controlsChanged) renderFrame();
+    schedule();
   }
 
   function init() {
@@ -797,7 +807,7 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
       const first = (els.sample && SAMPLES[els.sample.value]) || SAMPLES["square-ring"];
       loadSvg(first.text, first.name);
     }
-    tick();
+    schedule();
   }
 
   init();
@@ -808,8 +818,15 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
       resetViewpoint();
     },
     notifyVisible() {
-      // 页签切回来时补一帧，避免隐藏期间布局变化留下空白。
+      // 灰模重新显示时校正容器尺寸并恢复按需循环；隐藏期间不空转。
+      active = true;
       resize();
+      schedule();
+    },
+    deactivate() {
+      active = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
     },
     getInfo() {
       let size = [0, 0, 0];
