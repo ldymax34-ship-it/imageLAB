@@ -1,5 +1,68 @@
 # CHANGELOG
 
+### 2027-01-01 · 3D 工作台 V3
+
+- 首页「3D 工作台」打开 `tools/studio3d/index.html`。封面换成 V3 银铬 FORM 首屏，经典版保留在 `tools/extrude3d/index.html`。
+- 仓库包含源代码、测试、内置字体、材质贴图和许可说明。历史记录中的 `03_WORKSPACE/` 验收报告和截图仅保存在本地。
+- 从待提交文件单独构建并复用本机已安装的依赖，99 项 Node 测试和 65 项构建后静态检查通过。核对了两版入口、V3 默认场景、封面和 8 张贴图。此次未重跑浏览器或 GPU 测试。
+
+### 2026-12-15 · 目标模式 V3：方向修复 / FORM 首屏 / 浮层界面 / 手动布光 / 材质对照
+
+- 保护 V2 工作树：`03_WORKSPACE/3d-studio-v3/20261215-175340/baseline/` 保存改前 `tools/studio3d`、测试、V2 交付物哈希与冻结版本；未覆盖旧验收包，未提交/推送/部署。
+- 方向：`buildSvgGeometry` 共用入口 `geometry.rotateX(Math.PI)` 一次；G1 真值 IoU 改前 flipY 最高 0.9900/0.9739/0.9926，改后原向 0.9904/0.9716/0.9924；真实透明 PNG FORM 0.9796、非对称箭头 0.9974；GLB 顶点上下不对称与向上箭头原向一致；FORM PNG 2 个封闭孔。
+- 首屏/界面：默认银铬 FORM（宽 67.2%、中心 y=435）、冷白 `[241,247,250]` → 60% 红带 → 底部 `[13,14,16]`；无选中/无三轴/无侧栏/无整宽条；顶栏拆成 459×44 工具组 + 176×44 动作组；底部内容宽度条；对象列表默认折叠、动作收进“更多”、新增清空场景（可撤销）；双击改字、选中只显示细轮廓、显式切换移动/旋转/缩放后才出手柄；H 隐藏浮层；移动端单抽屉 + 44px 目标；修复帮助条/工具条互压。
+- 手动布光：动态 `RectAreaLight`（`RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init())`）与 `DirectionalLight` 灯组；四预设“银铬红线 / 柔白棚拍 / 硬光雕塑 / 双色轮廓”；灯列表、加/删/复制/重命名/复位、颜色、亮度、宽高、滚转、距离、目标、单看、环境/曝光/半球独立；灯辅助器仅编辑态显示、导出与 GLB 排除。G4：固定 chrome 球，高光重心 629.48→809.52（180.04px = 33.9% 球径，>10%）；灯宽 0.45→1.8 FWHM 36→114px（3.17×，>1.25×），峰值 249；关灯 0；曝光 1.3/环境 0.2 不改灯组。
+- 材质：塑料/陶瓷/清漆与镜铬/拉丝/磨损金属参数调整；10 材质同光均值 130.9–148.7、高光剪切最高 0.83%；快速连点 4 材质后最终 ceramic 与预览/导出差 0。材质球改用独立 WebGPURenderer 并在主屏首帧前生成（启动包含约 10 个 144px 球的生成成本），修主屏 `Destroyed texture 1440×960` GPU 校验错误；独立预览支持 WebGL2 环境。
+- 资源/可靠性：修复删除 RectAreaLightHelper / DirectionalLightHelper / 目标点 / 连线未释放导致的几何增长（20 轮首跑 15→98；修后末段稳定 textures 9 / geometries 38 / nodes 150；V2 同机同场景 15/24/124）；动画 rAF 中位 16.7ms / P95 16.8ms；无外网请求；PNG 编码失败注入→提示→无文件→重试成功；`?webgl=1` 为 `WebGLBackend`。
+- 验证：V3 clean 批（冻结版本）Node **99/99**、静态 **67/67**、build、`git diff --check`、`studio3d` **11/11**、`home` **125/125**、经典 `extrude3d` **108/108**；G1 几何/PNG/GLB-vertex、G3、G4、G5、6 视口布局、键盘/中文输入、故事 14/14、G8、WebGL 脚本全部 exit 0；日志 `03_WORKSPACE/3d-studio-v3/20261215-175340/logs/clean/RESULTS.log`。
+- 未完成/部分：G1（MP4/WebM 正面投影 IoU、GLB 渲染图 IoU、V3 孔洞逐项）、G2（真机触控/软键盘，Web Awesome / Lucide 未引入，采用原生控件并记录）、G4（单看按住/目标拖拽/平行光/复制重命名复位对准全链自动化和灯预设真实效果缩略图）、G6（V3 上非法 SVG/损坏字体/贴图失败全套与多次灯组撤销重做）、G7（冻结 V3 上 1×/2×、16:9、1080p、布光中直接导出、循环尾帧）；G3/G5/G8 在实测范围通过；审美待人工复核。交付：`REPORT.md`、`results.json`、离线 `review.html`、`deliverables/final/`、`logs/`、`artifacts/`。
+
+### 2026-12-15 · 目标模式 V2：3D 工作台一次交付（UI / 多对象 / 真实材质 / 动效 / GLB / 视频）
+
+- 新正式入口 `tools/studio3d/index.html`（首页“SVG 转 3D”卡片改名“3D 工作台”并指向该页）；旧 `tools/extrude3d/` 保留为经典单图玻璃 / 色散光束入口，旧 108 项 smoke 通过。
+- 新应用：全屏浮层工作台（顶栏 / 对象列表 / 按需检查器 / 材质库真实渲染球 / 底部上下文条 / 变换条）；默认「设计 A08」拉丝银文字 + 暖灰棚拍；添加文字 / 环形 / 上传 SVG / 立方体；复制、重命名、显隐、删除、TransformControls 移动 / 旋转 / 缩放、撤销 / 重做、IME 保护、390 单抽屉与 44px 触控目标。
+- 材质：复用原 7 个名称与参数语义，增加拉丝金属（各向异性）、磨损金属与织物（Poly Haven CC0 贴图 `fabric_pattern_05` / `rusty_metal_02`，1k JPG，作者 Rob Tuytel，见 `tools/studio3d/assets/textures/SOURCES.md`、`SHA256SUMS.txt` 与 `THIRD_PARTY.md`）；10 个材质球由统一棚拍光真实渲染。
+- 灯光 / 背景：柔光棚拍 / 硬边金属 / 彩色轮廓三套真实灯位、颜色、强度与环境因子；主光方向、环境强度、曝光；棚拍 / 纯色 / 本地图片（cover、缩放、平移）；纯色 / 图片背景精确 sRGB，棚拍与模型随曝光变化。
+- 动效：旋转 / 轻摆 / 呼吸 / 无动作，时长、反向、循环、播放 / 暂停、进度拖动、清除；与导出共用 `animationPose`；静止不连续渲染（renderCount 不变）。
+- 导出：PNG 当前帧（1×/2×、1:1/16:9/9:16、透明 / 带底）；GLB（官方 GLTFExporter；可见对象、名称、变换、内嵌 PBR 贴图、变换动画；GLTFLoader 回读与外部 WebGPURenderer 重渲染验证）；MP4 / WebM（Mediabunny 1.66.7，MPL-2.0，动态加载，WebCodecs；H.264 / VP9 / VP8 能力探测，30fps，默认 3s / 90 帧，720p / 1080p 级）；进度、取消、尺寸上限提示。
+- 本轮发现并修复：材质球首帧被管线 / 卡片时序影响为空；灯光 hard 预设变化过小；**离屏导出缺少色调映射 / 曝光**（改用官方 `setOutputRenderTarget`）；切画幅重复 setSize 与材质球输出目标销毁触发 WebGPU 校验错误；导出面板重建后取消按钮隐藏 / 无事件；PNG / GLB 取消未阻止保存；材质贴图克隆未释放；损坏字体重复前缀。
+- 验证（Chrome 156 + Apple M5 Pro；真实 WebGPU / WebGL2，非 mock）：Node **99/99**、静态 **67/67**、build、`git diff --check`、`studio3d` smoke **11/11**、`home` **125/125**、经典 `extrude3d` **108/108**；自验 `accept` 15/15、`interaction` 24/24、`visual` 11/11（10 材质与灯光像素差、纯白 255、图片四角精确、棚拍曝光）、`exports` 10/10（PNG 多画幅、MP4 / WebM 90 帧解码、取消后继续）、`edge` 10/10、`round4` 4/4（预热后 textures 15 / geometries 24 / nodes 124 平台期、rAF 16.7ms、静止不重绘）、`?webgl=1` 回退 `WebGLBackend`；默认 4% 厚度下设计 A08 / O0 B8 孔洞 4 / 6 个；GLB 无外部 URI，回读 2 网格 1 动画并在 WebGPURenderer 中重渲染非空。
+- 依赖与规范：`package.json` / lock 锁定 `mediabunny@1.66.7`，许可副本 `third-party-licenses/mediabunny-LICENSE.txt`；`EXPORT_STANDARD.md` 第 13 节记录仅 `tools/studio3d` 的 GLB / MP4 / WebM 专项例外；其他工具规则不变。
+- 测试：新增 `tests/studio3d-core.test.mjs`（6 项）与 `tests/specs/studio3d.mjs`（11 项浏览器 smoke）；`tests/extrude3d-tabs.test.cjs` 补光束 exact_bg 断言（上一轮）。
+- 未完成 / 风险：旧 vgpu 精细玻璃 / 屏幕空间色散光束未融合进新工作台同一场景（经典入口保留）；G1–G8 原文未列明细（本记录按章节拆解）；审美需用户判断（本会话无图像输入）；`<390` / 极矮桌面 / 第三方 OTF / 原生下拉键盘 / 真实手机软键盘 / Safari / Firefox / 硬件编码差异未自动化；无改前性能基线；未直接计量 GPU 生产显存；默认两对象 GLB 约 33 MiB；旧探针 C1-05 / C1 光束对比 / C2 布局副作用保留历史状态。证据：`03_WORKSPACE/3d-studio-v2/20261215-143000/ROUNDS.md`、`02_OUTPUT/docs/3D_STUDIO_V2_DELIVERY.md`。未提交、未推送、未部署。
+
+
+
+### 2026-12-15 · 验收后修复：纯白背景 / 透明边缘抗锯齿 / A7 收起展开（DSH 自检，浏览器与 GPU 像素待 Codex）
+
+- 根据上轮验收记录补齐 A7 并处理以下问题。
+  - **纯白背景发灰（RGB≈232）**：`present.wgsl` 增加 `exact_bg`，纯色 / 图片背景绕过整帧 ACES，直接 `linear_to_srgb` 输出（#ffffff 即 255）；棚拍仍走 ACES。模型与背景分开色调映射后在显示空间合成，支持透明与预乘输出；有光束时保留整帧 HDR 合成路径。
+  - **透明边缘二值 alpha**：`sceneTarget` 开启 `msaa: true`（4×），解析后 RGB 已乘覆盖率；`present.wgsl` 用 `scene.rgb / scene.a` 还原直通色再映射，避免边缘二次乘覆盖率发黑；透明导出边缘获得抗锯齿覆盖率 alpha。
+  - **A7「收起展开」**：顶栏新增 `#toggle-panels`（`aria-expanded` / `aria-controls`），切换 `.il-main.panels-collapsed` 隐藏 / 显示两侧检查器，视口占满剩余区域；只切换 class，不触碰视口、相机、渲染器或参数状态；灰模和成品容器由现有 ResizeObserver 重新适配尺寸。
+- 测试：`tests/extrude3d-tabs.test.cjs` 更新预乘 / 光束断言并新增纯白 + MSAA、A7 收起展开 2 项；`tests/extrude3d-pipeline.test.mjs` 补 `exact_bg` uniform 与 MSAA 场景目标。`npm test` Node **93/93** + 静态 65/65、`npm run build`、`git diff --check` 通过。
+- 未验证：本轮未启动浏览器，纯白像素、透明半透明边缘、收起 / 展开后的画布尺寸与 `extrude3d` smoke 回归均待 Codex 真实 Chrome + WebGPU 复验；A7 收起展开在浏览器复验前仍不计通过。
+- 仍未处理：B1 拉丝 / 织物与真实同光照预览、C1-05 探针透明 PNG、C1 光束对比、C2 生产多对象、D 动画 / GLB / 视频、立方体倒角深度 / 平滑度几何效果、文字默认厚度遮挡孔洞。
+
+# CHANGELOG
+
+### 2026-12-15 · 重新验收（A7 收起展开 / exact_bg / 4× MSAA / 光束白底修复）
+
+- 代码基线：上一轮后 follow-up 改动（A7 `#toggle-panels`、present.wgsl `exact_bg`、`sceneTarget` 4× MSAA、测试适配）进入重新验收；新证据目录 `03_WORKSPACE/3d-studio-acceptance/20261215-124203-reaccept/`（索引 `ROUNDS.md`，旧目录保留）。
+- 验收发现 P-01：纯色 / 图片背景 + 玻璃 + 光束开启时，present 光束分支整帧 ACES，会令纯白背景大面积（约 3.7 万 px）由 255 变 ~232 灰。修复 `tools/extrude3d/shaders/present.wgsl`：光束分支在 `exact_bg > 0.5 && transparent < 0.5` 时不透明 pure/image 背景保持原色，模型与光束分别映射后叠加；studio 与透明背景仍走原 HDR 路径。修复后纯白 1× 199,469 / 2× 799,429 白底像素全部保持 255、背景灰 0；图片/细节/黑底光束 `darkened=0`；smoke 108/108。
+- 说明文案：`tools/extrude3d/index.html` 光照说明改为「曝光作用于模型、棚拍与光束，纯色 / 图片背景保持原色」，与 exact_bg 行为一致；`tests/extrude3d-tabs.test.cjs` 的纯白/MSAA 静态测试补光束分支断言（测试总数仍 93）。
+- 重新验收结果（最终代码）：Node **93/93**、静态 **65/65**、`npm run build` 通过、`smoke -- extrude3d` **108/108**、`home` **125/125**；视觉线 **82/82**（A1–A5 60/60 + 新特性 22/22），交互线修正 Tab 口径后 **197 通过 / 0 产品失败 / 4 记录项**（A7 24/24）；探针 C1-01/02/03/04/06/07 与 C2-01/02/03/04 通过；生产四态 / 纯白 / 图片 / 棚拍 / MSAA 透明边缘 / 光束导出全部通过；10 轮内存 6.58→8.20 MB、1× 导出中位 142ms、2× 129ms。
+- A7 收起 / 展开（桌面 774×733↔1406×733、390×844 360×488、鼠标/键盘/焦点/状态保持）已通过真实浏览器验证；purity 255、透明边缘半透明 AA（1× 1,790 px）、透明玻璃合成均已修复并实测。
+- 未计通过 / 剩余：B1 拉丝 / 织物与同光照真实预览；C1-05 探针透明 PNG / 玻璃 alpha 与后端玻璃观感、C1 探针光束 / 生产并排对比；C2 生产多对象（探针 3+ 对象布局会重排已有对象）；D 动画 / GLB / 视频；低风险观察（纯白背景上模型外加法光束饱和不可见、MSAA 边缘光束二次衰减、`<390` 与极矮桌面未测、第三方 OTF / 原生下拉键盘未自动化、无改前性能基线、生产显存未直接计量、仓内浏览器规格缺少 A7 / exact_bg / MSAA 新用例）。未提交、未推送、未部署。
+
+### 2026-12-15 · 七轮真实浏览器 / GPU 验收与缺陷修复（Puppeteer 团队；lead 汇总）
+
+- 用户当轮专项授权执行方使用本机 Chrome + Puppeteer 做真实浏览器 / WebGPU 验收，启动 4 条独立验收线（视觉、交互、探针、计划审查）；每轮问题、修复、测试与截图在 `03_WORKSPACE/3d-studio-acceptance/20261215-113947/`（索引见 `ROUNDS.md`）。
+- 生产修复：①桌面工作区固定高度 + `ResizeObserver` 标脏画布，窗口 / 分类切换后 WebGPU backing 与 CSS 一致，消除画布拉伸与高度抖动；②被拒 SVG 回滚到上一成功模型的 `svgText / svgName / source / 几何参数 / 标签`，不再阻断后续厚度编辑；③透明合成改为 backgroundTarget 始终保留背景供玻璃折射采样、`present.wgsl` 仅在最终合成扣除背景 alpha（`transparent` 字段），透明玻璃在浅底不再发黑，界面注明透明导出语义；④PNG 文件名追加会话内序号，避免同一秒连续导出互相覆盖；⑤上传 `<text>` SVG 的拒绝标题修正为「导入被拒绝」，损坏字体错误去掉重复前缀。
+- 探针修复：WebGPU `readRenderTargetPixelsAsync` 256 字节行步长 + 末行不补 padding、按后端区分 Y 翻转（WebGPU 不翻、WebGL2 翻）；非透明强制 alpha=255；导出期间隐藏 gizmo / 锁定输入并跳过 OrbitControls 阻尼更新；文件名时间戳+序号；10 秒基准改为每帧真实 `renderer.render`；`resetView` 清阻尼；TransformControls 模式按钮 / change 触发重绘；3+ 对象改 4×2 网格避免第 5/6/8 个对象完全重叠。
+- 测试：`tests/specs/extrude3d.mjs` 校准 3 条陈旧断言，新增窗口 resize 回归、拒绝后名称/顶点数保持与继续调厚度、同秒连续导出不覆盖；`tests/extrude3d-pipeline.test.mjs` 补 `present.transparent` uniform。
+- 验证（最终代码）：Node **91/91**、静态 **65/65**、`npm run build` 通过、`npm run smoke -- extrude3d` **108/108**、`npm run smoke -- home` **125/125**；独立视觉线 **60/60**；交互线修正 Tab 口径后 **173 通过 / 0 产品失败 / 4 记录项**；探针 C1-01/02/03/04/06/07 与 C2-01/02/03/04 通过；第六轮独立审查结论为已实现范围可结束，第七轮修复其 0 字节 SVG / 光束状态栏 / DPR 测试断言 / 探针导出重入后复验通过。
+- 未计通过 / 剩余：A7「收起展开」未实现 / 未验收；B1 拉丝 / 织物与同光照真实预览核对未完成；C1-05 透明 PNG 反预乘与玻璃观感仍部分修复；C1 探针无色散光束对比（GAP-01/02）；生产端未合入 C2 多对象；D 的动画预设 / GLB / 视频未实现（GAP-03~06）；低优先观察（立方体倒角深度 / 平滑度滑块无几何效果、透明 PNG alpha 二值、纯白导出 RGB≈232、文字默认厚度遮挡孔洞）。未提交、未推送、未部署。
+
 ### 2026-12-15 · B1/B2 实现 + C1/C2 隔离探针 + D 决策（DSH；浏览器 / GPU 待 Codex）
 
 - B1：右侧材质区新增 7 张可视预设卡片，点击切换复用真实 7 个 vgpu 预设与参数；未伪造拉丝 / 织物材质（vgpu PBR 无各向异性 / 贴图支持，拉丝放到 C1 探针验证）。
@@ -808,3 +871,14 @@ Three.js 只做几何 / 灰模诊断的架构，不引入 raymarch / SDF、Three
 ### 明确跳过
 - 无有效 LICENSE 原文的候选（ditherjs、app-asset-generator、imageCutter 等）一律不接入。
 - `@visant/logo-trace` 浏览器可行性未证实、`vgpu` 提取成本过高，本轮不接入。
+
+### 2026-12-15 · V3 goal round 2（最终两轮同哈希）
+
+- 修复背景颜色撤销：`#bg-color` input 首帧取快照，change 用 pushHistorySnapshot；新增 `v3-g6-chain` 11/11（背景纯色/颜色/文字/新增环形/轻摆，5 次撤销 + 5 次重做逐项比对）；G6 进入通过（实测范围）。此前 G4 UI（缩略图/复制重命名复位/平行光/对准/目标拖动/按住单看/A→B→C 撤销重做）11/11、G6 非法输入 10/10、G7 导出矩阵 6/6、G2 触控 7/7 均已通过。
+- clean4 与 clean5 在同一最终哈希 `baseline/final/sha256-final4.txt` 下两轮全量回归全部 exit 0；V3 §8 最后两轮同版本连续通过条件满足。日志 `03_WORKSPACE/3d-studio-v3/20261215-175340/logs/clean4|clean5/RESULTS.log`。
+- 仍余：G1 视频正投影/GLB 渲染图 IoU、G2 实体软键盘、G4 离屏灯边缘方向提示、G7 循环尾帧（测试未成立）、审美人工复核；目标保持 active。未提交/推送/部署。
+
+### 2026-12-15 · V3 goal round 3
+
+- 新增离屏灯边缘方向提示与 `v3-g4-edge` 4/4；G1 视频方向测试（WebM 0.9875 / MP4 0.9818）与 GLB 正面投影（0.9941）通过；最终哈希 `baseline/final/sha256-final6.txt` 下 clean7 + clean8 两轮连续全量通过。
+- 剩余仅：G7 循环尾帧测试未成立、G2 实体软键盘、贴图失败注入、审美人工复核。入口 4890 正常，未提交/推送/部署。

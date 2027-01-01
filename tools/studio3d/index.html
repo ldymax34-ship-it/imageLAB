@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 工作台 · 图像实验室 imageLAB</title>
+<meta name="description" content="ImageLAB 3D 工作台：在一个工作区里编辑文字与 SVG，多对象、真实材质、灯光、动画预设，并导出 PNG、GLB 与短视频。">
+<!-- imagelab:entry -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000000'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffffff'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ffffff'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%23ffffff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../assets/backlink.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<a class="skip-link" href="#stage">跳到画布</a>
+<div id="app" class="studio-app">
+  <div id="stage-frame" class="stage-frame" data-aspect="view">
+    <canvas id="bg-layer" class="bg-layer" aria-hidden="true"></canvas>
+    <canvas id="stage" tabindex="0" aria-label="3D 作品视口。拖拽旋转，滚轮缩放，右键平移。"></canvas>
+    <div id="light-edge-hints" class="light-edge-hints" aria-hidden="true" hidden></div>
+    <div id="stage-loading" class="stage-loading" role="status">正在准备 3D 工作台…</div>
+    <div id="selection-pill" class="selection-pill" hidden></div>
+    <div id="empty-hint" class="empty-hint" hidden>点击画面或左侧对象；点空白处取消选择</div>
+  </div>
+
+  <header class="topbar" role="banner">
+    <div class="tool-cluster floating">
+      <a class="brand il-back" href="../../index.html" aria-label="返回 ImageLAB 首页" title="返回 ImageLAB 首页">← <span>ImageLAB</span></a>
+      <nav class="toolnav" aria-label="添加对象与工具">
+        <button id="add-text" type="button" title="添加文字对象">＋ 文字</button>
+        <button id="add-ring" type="button" title="添加带孔的 SVG 环">＋ 环形</button>
+        <button id="add-svg" type="button" title="上传本地 SVG 文件">＋ SVG</button>
+        <input id="svg-file" type="file" accept=".svg,image/svg+xml" hidden>
+        <span class="divider" aria-hidden="true"></span>
+        <button id="open-materials" type="button" aria-pressed="false">材质</button>
+        <button id="open-lighting" type="button" aria-pressed="false">灯光</button>
+        <button id="open-animation" type="button" aria-pressed="false">动效</button>
+        <button id="open-background" type="button" aria-pressed="false" hidden>背景</button>
+      </nav>
+    </div>
+    <div class="top-actions floating">
+      <button id="undo" type="button" aria-label="撤销" title="撤销 (⌘Z)" disabled>↶</button>
+      <button id="redo" type="button" aria-label="重做" title="重做 (⇧⌘Z)" disabled>↷</button>
+      <button id="play-toggle" type="button" aria-label="播放动效" title="播放 / 暂停动效" disabled>▶</button>
+      <button id="open-export" class="primary" type="button">导出 ↗</button>
+    </div>
+  </header>
+
+  <aside id="object-list" class="object-list floating is-collapsed" aria-label="对象列表">
+    <div class="panel-head"><b>对象</b><span id="object-count" class="muted">0</span><button id="toggle-objects" type="button" aria-expanded="false" aria-label="展开对象列表">+</button></div>
+    <div id="object-rows" class="object-rows" role="listbox" aria-label="场景对象"></div>
+    <details class="obj-more"><summary>更多操作</summary>
+      <button id="add-cube" class="wide-subtle" type="button">＋ 立方体示例</button>
+      <div class="object-actions">
+        <button id="duplicate-object" type="button">复制</button>
+        <button id="rename-object" type="button">重命名</button>
+        <button id="hide-object" type="button">隐藏</button>
+        <button id="delete-object" type="button">删除</button>
+        <button id="clear-objects" type="button">清空场景</button>
+      </div>
+    </details>
+  </aside>
+
+  <aside id="material-browser" class="material-browser floating" aria-label="材质库" hidden>
+    <div class="panel-head"><b>材质库</b><button id="close-materials" type="button" aria-label="关闭材质库">×</button></div>
+    <p class="panel-hint">真实棚拍光渲染球 · 选中对象立即更新；滚轮查看详情</p>
+    <div id="material-grid" class="material-grid"></div>
+    <p class="panel-foot"><a href="../extrude3d/index.html" target="_blank" rel="noopener">需要精细折射 / 色散光束？打开经典单图工作台 ↗</a></p>
+  </aside>
+
+  <aside id="inspector" class="inspector floating" aria-label="当前设置" hidden>
+    <div class="panel-head"><b id="inspector-title">设置</b><button id="close-inspector" type="button" aria-label="关闭设置面板">×</button></div>
+    <div id="inspector-body" class="inspector-body"></div>
+  </aside>
+
+  <div id="transform-bar" class="transform-bar floating" role="toolbar" aria-label="对象变换" hidden>
+    <button data-transform="translate" type="button" aria-pressed="true">移动</button>
+    <button data-transform="rotate" type="button" aria-pressed="false">旋转</button>
+    <button data-transform="scale" type="button" aria-pressed="false">缩放</button>
+    <span class="divider" aria-hidden="true"></span>
+    <button id="reset-transform" type="button">重置</button>
+  </div>
+
+  <section id="context-bar" class="context-bar floating" aria-label="对象属性"></section>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

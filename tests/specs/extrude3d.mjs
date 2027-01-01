@@ -36,6 +36,7 @@ const FIX = {
   entity: resolve(TMP_DIR, "extrude3d-entity.svg"),
   external: resolve(TMP_DIR, "extrude3d-external-ref.svg"),
   visibleFilter: resolve(TMP_DIR, "extrude3d-visible-filter.svg"),
+  empty: resolve(TMP_DIR, "extrude3d-empty.svg"),
   inertDefs: resolve(TMP_DIR, "extrude3d-inert-defs.svg"),
   ordinary: resolve(TMP_DIR, "extrude3d-allowed-ordinary.svg"),
   solid: resolve(TMP_DIR, "extrude3d-solid.svg"),
@@ -806,14 +807,20 @@ export async function run({ page, base, downloads, check, sleep }) {
     { key: "text", file: FIX.text, text: TEXT_SVG_TEXT, label: "含 <text> 的 SVG", pattern: "text|tspan", expect: /text|tspan/i },
     { key: "script", file: FIX.script, text: SCRIPT_SVG_TEXT, label: "真实 <script>", pattern: "脚本", expect: /脚本/ },
     { key: "entity", file: FIX.entity, text: ENTITY_SVG_TEXT, label: "内部 ENTITY 定义", pattern: "实体", expect: /实体/ },
-    { key: "external", file: FIX.external, text: EXTERNAL_REF_SVG_TEXT, label: "外部资源引用（href + @import）", pattern: "外部|资源", expect: /外部|资源/ }
+    { key: "external", file: FIX.external, text: EXTERNAL_REF_SVG_TEXT, label: "外部资源引用（href + @import）", pattern: "外部|资源", expect: /外部|资源/ },
+    { key: "empty", file: FIX.empty, text: "", label: "0 字节空 SVG", pattern: "空", expect: /空/ }
   ];
   for (const item of guardRejects) {
     await writeFile(item.file, item.text, "utf8");
+    const beforeReject = await page.evaluate(() => ({
+      name: document.getElementById("svg-name").textContent.trim(),
+      verts: window.__extrude3d.getInfo().modeling.vertexCount
+    }));
     await uploadSvg(page, item.file);
     await waitRejected(page, item.pattern);
     const rejected = await page.evaluate(() => ({
       text: document.getElementById("model-error").textContent.trim(),
+      name: document.getElementById("svg-name").textContent.trim(),
       info: window.__extrude3d.getInfo().modeling,
       canvasCount: document.querySelectorAll("canvas").length
     }));
@@ -827,13 +834,42 @@ export async function run({ page, base, downloads, check, sleep }) {
       rejected.info.lastError !== null && rejected.info.shapeCount > 0 && rejected.canvasCount === 2,
       `shapeCount=${rejected.info.shapeCount} lastError=${String(rejected.info.lastError).slice(0, 60)}`
     );
+    check.ok(
+      `${item.label} 被拒后名称与顶点数仍指向上一次成功模型`,
+      rejected.name === beforeReject.name && rejected.info.vertexCount === beforeReject.verts,
+      `name=${rejected.name}（之前 ${beforeReject.name}） verts=${rejected.info.vertexCount}（之前 ${beforeReject.verts}）`
+    );
   }
-  const afterReject = await sampleCanvasShot(page, "#model-canvas");
+  // 拒绝后继续调几何应重建上一个成功模型，而不是反复重建被拒文件。
+  await setControl(page, "depth", "30", "input");
+  await page.waitForFunction(
+    () =>
+      /已建模/.test(document.getElementById("model-status").textContent) &&
+      window.__extrude3d.getInfo().modeling.lastError === null,
+    { timeout: 20000, polling: 100 }
+  );
+  const afterRejectEdit = await page.evaluate(() => ({
+    status: document.getElementById("model-status").textContent.trim(),
+    info: window.__extrude3d.getInfo().modeling
+  }));
   check.ok(
-    "拒绝后建模画布仍可渲染",
+    "拒绝非法 SVG 后仍可调整上一成功模型的厚度并清除错误",
+    afterRejectEdit.info.lastError === null &&
+      afterRejectEdit.info.settings.depthPercent === 30 &&
+      afterRejectEdit.info.vertexCount > 0,
+    `depth=${afterRejectEdit.info.settings.depthPercent} verts=${afterRejectEdit.info.vertexCount} status=${afterRejectEdit.status.slice(0, 80)}`
+  );
+  // 单工作区正常编辑时只显示成品视口；拒绝输入后应检查当前可见视口，而不是隐藏的灰模画布。
+  const activeViewportAfterReject = await page.evaluate(() => window.__extrude3d.getInfo().viewport);
+  const afterReject = await sampleCanvasShot(
+    page,
+    activeViewportAfterReject === "model" ? "#model-canvas" : "#render-canvas"
+  );
+  check.ok(
+    "拒绝后当前可见视口仍渲染上一次成功模型",
     afterReject.ok && afterReject.drawn === true,
     afterReject.ok
-      ? `variance=${afterReject.variance} opaqueRatio=${afterReject.opaqueRatio} 尺寸=${afterReject.width}×${afterReject.height}`
+      ? `视口=${activeViewportAfterReject} variance=${afterReject.variance} opaqueRatio=${afterReject.opaqueRatio} 尺寸=${afterReject.width}×${afterReject.height}`
       : afterReject.reason
   );
 
@@ -1108,6 +1144,70 @@ export async function run({ page, base, downloads, check, sleep }) {
       `mesh=${render.mesh && render.mesh.vertexCount}`
     );
 
+    /* ---------- 调整窗口：WebGPU drawing buffer 必须跟随 CSS 尺寸，不能被拉伸 ---------- */
+    const originalViewport = page.viewport();
+    const beforeResize = await page.evaluate(() => ({
+      name: document.getElementById("svg-name").textContent.trim(),
+      depth: window.__extrude3d.getState().depth,
+      preset: window.__extrude3d.getInfo().render.preset,
+      canvas: [...window.__extrude3d.getInfo().render.canvas]
+    }));
+    await page.setViewport({
+      width: 1200,
+      height: 800,
+      deviceScaleFactor: originalViewport.deviceScaleFactor || 1
+    });
+    await page.waitForFunction(
+      () => {
+        const c = document.getElementById("render-canvas");
+        const r = c.getBoundingClientRect();
+        const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+        return Math.abs(c.width - r.width * dpr) <= 2 && Math.abs(c.height - r.height * dpr) <= 2;
+      },
+      { timeout: 8000, polling: 100 }
+    );
+    await sleep(250);
+    const resized = await page.evaluate(() => {
+      const c = document.getElementById("render-canvas");
+      const r = c.getBoundingClientRect();
+      const info = window.__extrude3d.getInfo();
+      return {
+        canvas: [...info.render.canvas],
+        css: [+r.width.toFixed(2), +r.height.toFixed(2)],
+        dpr: Math.min(2, Math.max(1, window.devicePixelRatio || 1)),
+        name: document.getElementById("svg-name").textContent.trim(),
+        depth: window.__extrude3d.getState().depth,
+        preset: info.render.preset,
+        ready: info.render.ready
+      };
+    });
+    const resizedShot = await sampleCanvasShot(page, "#render-canvas", 48);
+    check.ok(
+      "调整窗口到 1200×800 后成品画布 backing 跟随显示尺寸、状态保留且画面非空",
+      resized.ready === true &&
+        resized.canvas[0] !== beforeResize.canvas[0] &&
+        resized.canvas[1] !== beforeResize.canvas[1] &&
+        Math.abs(resized.canvas[0] - resized.css[0] * resized.dpr) <= 2 &&
+        Math.abs(resized.canvas[1] - resized.css[1] * resized.dpr) <= 2 &&
+        resized.name === beforeResize.name &&
+        resized.depth === beforeResize.depth &&
+        resized.preset === beforeResize.preset &&
+        resizedShot.ok &&
+        resizedShot.drawn === true,
+      `backing=${resized.canvas.join("×")} css=${resized.css.join("×")} dpr=${resized.dpr} 之前=${beforeResize.canvas.join("×")} variance=${resizedShot.variance}`
+    );
+    await page.setViewport(originalViewport);
+    await page.waitForFunction(
+      () => {
+        const c = document.getElementById("render-canvas");
+        const r = c.getBoundingClientRect();
+        const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+        return Math.abs(c.width - r.width * dpr) <= 2 && Math.abs(c.height - r.height * dpr) <= 2;
+      },
+      { timeout: 8000, polling: 100 }
+    );
+    await sleep(250);
+
     /* ---------- 灰模诊断是临时兼容视图，来回切换不丢几何 / 材质 / 机位 ---------- */
     const beforeDiagnostic = await page.evaluate(() => {
       const info = window.__extrude3d.getInfo();
@@ -1338,6 +1438,49 @@ export async function run({ page, base, downloads, check, sleep }) {
       `恢复=${restored.join("×")} 导出时=${exportSize2.join("×")}`
     );
 
+    // 同一秒内连续导出两次：若仍只有秒级文件时间戳会覆盖上一份 PNG，用户会丢文件。
+    await setControl(page, "render-export-scale", "1", "change");
+    await sleep(300);
+    await cleanDownloads(downloads);
+    await page.evaluate(() => {
+      const RealDate = Date;
+      const fixed = RealDate.parse("2026-12-15T12:00:00+08:00");
+      class FixedDate extends RealDate {
+        constructor(...args) {
+          super(...(args.length ? args : [fixed]));
+        }
+        static now() {
+          return fixed;
+        }
+      }
+      window.__realDate = RealDate;
+      window.Date = FixedDate;
+    });
+    const exportButtonReady = () =>
+      page.waitForFunction(() => !document.getElementById("render-export-png").disabled, { timeout: 15000 });
+    await exportButtonReady();
+    await page.click("#render-export-png");
+    await downloads.waitForFile({ ext: ".png", timeoutMs: 45000 });
+    await exportButtonReady();
+    await page.click("#render-export-png");
+    let sameSecondFiles = [];
+    for (let i = 0; i < 100; i += 1) {
+      sameSecondFiles = (await readdir(downloads.dir)).filter((n) => n.toLowerCase().endsWith(".png"));
+      if (sameSecondFiles.length >= 2) break;
+      await sleep(100);
+    }
+    await page.evaluate(() => {
+      if (window.__realDate) window.Date = window.__realDate;
+    });
+    check.ok(
+      "同一秒内连续导出两份 PNG 不会互相覆盖",
+      sameSecondFiles.length >= 2 && new Set(sameSecondFiles).size === sameSecondFiles.length,
+      `下载目录 PNG 文件=${sameSecondFiles.join(" | ")}`
+    );
+    await cleanDownloads(downloads);
+    await setControl(page, "render-export-scale", "2", "change");
+    await sleep(200);
+
     /* ---------- 纯色背景黑 / 白快速预设（默认白色） ---------- */
 
     const bgPresetDefault = await page.evaluate(() => ({
@@ -1555,7 +1698,12 @@ export async function run({ page, base, downloads, check, sleep }) {
     }));
     check.ok("移除背景后回到纯色模式", bgRemoved.mode === "pure" && bgRemoved.name.includes("未使用"), JSON.stringify(bgRemoved));
 
-    // 临时切到灰模诊断再返回，不丢几何参数与机位
+    // 临时切到灰模诊断再返回，不丢当前模型、几何参数与机位。
+    const beforeDiagnosticState = await page.evaluate(() => ({
+      name: document.getElementById("svg-name").textContent.trim(),
+      state: window.__extrude3d.getState(),
+      verts: window.__extrude3d.getInfo().modeling.vertexCount
+    }));
     const openedForState = await openModelDiagnostic(page, sleep);
     const backToModel = await page.evaluate(() => ({
       viewport: window.__extrude3d.getInfo().viewport,
@@ -1564,12 +1712,16 @@ export async function run({ page, base, downloads, check, sleep }) {
       verts: window.__extrude3d.getInfo().modeling.vertexCount
     }));
     check.ok(
-      "灰模诊断保留 SVG / 厚度 / 倒角参数与几何",
+      "灰模诊断保留当前 SVG / 厚度 / 倒角参数与几何",
       backToModel.viewport === "model" &&
-        backToModel.name.includes("hex-nest.svg") &&
+        backToModel.name === beforeDiagnosticState.name &&
+        backToModel.state.depth === beforeDiagnosticState.state.depth &&
+        backToModel.state.bevelSize === beforeDiagnosticState.state.bevelSize &&
+        backToModel.state.bevelThickness === beforeDiagnosticState.state.bevelThickness &&
         backToModel.state.depth === 42 &&
         backToModel.state.bevelSize === 4 &&
         backToModel.state.bevelThickness === 3 &&
+        backToModel.verts === beforeDiagnosticState.verts &&
         backToModel.verts > 0,
       `name=${backToModel.name} depth=${backToModel.state.depth} verts=${backToModel.verts}`
     );
@@ -1689,13 +1841,22 @@ export async function run({ page, base, downloads, check, sleep }) {
   await sleep(500);
   const beamBright = await sampleCanvasShot(page, "#render-canvas", 64);
   const beamIntensityState = await page.evaluate(() => window.__extrude3d.getInfo().render.state);
+  // 光束强度只应增加光路带来的亮像素；不能把玻璃模型自身的固定亮像素算作光束增益。
+  // 因此以“光束关闭”为基线，同时核对强度 0 相对基线几乎没有新增亮像素。
+  const beamOffBright = brightPixels(beamOff.rgba);
+  const beamDarkBright = brightPixels(beamDark.rgba);
+  const beamBrightBright = brightPixels(beamBright.rgba);
+  const darkAdded = Math.max(0, beamDarkBright - beamOffBright);
+  const brightAdded = Math.max(0, beamBrightBright - beamOffBright);
   check.ok(
-    "光束强度参数真实改变亮度（0 时几乎无光）",
+    "光束强度参数真实改变亮度（0 时几乎无光，1.6 时显著增亮）",
     beamIntensityState.beamIntensity === 1.6 &&
       beamDark.ok &&
       beamBright.ok &&
-      brightPixels(beamBright.rgba) > brightPixels(beamDark.rgba) * 1.5,
-    `强度=${beamIntensityState.beamIntensity} 有光像素 ${brightPixels(beamDark.rgba)}→${brightPixels(beamBright.rgba)}`
+      darkAdded <= 80 &&
+      brightAdded > darkAdded * 2 + 300 &&
+      beamBrightBright > beamDarkBright,
+    `强度=${beamIntensityState.beamIntensity} 相对关灯新增亮像素 0档=${darkAdded} 1.6档=${brightAdded}（关灯 ${beamOffBright} / 0档 ${beamDarkBright} / 1.6档 ${beamBrightBright}）`
   );
   await setControl(page, "render-beam-intensity", "1", "input");
   await sleep(300);

@@ -164,6 +164,16 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
   });
   controls.update();
 
+  // vgpu 的 surface 只在下一帧开始前自动重设尺寸；画布 CSS 尺寸变化时没有输入事件也必须标脏，
+  // 否则窗口 / 分类切换后 drawing buffer 会停在旧尺寸，被浏览器拉伸。
+  let resizeObserver = null;
+  if (typeof ResizeObserver !== "undefined") {
+    resizeObserver = new ResizeObserver(() => {
+      dirty = true;
+    });
+    resizeObserver.observe(canvas);
+  }
+
   const viewProjection = new Float32Array(16);
 
   function preset() {
@@ -396,6 +406,13 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
     beamDirty = true;
     dirty = true;
     if (els.beamNote) els.beamNote.textContent = beamNote();
+    if (state.beam && ready) {
+      status(
+        beamActive()
+          ? `色散光束已开启：白光正在穿过当前 SVG 轮廓（${outline && outline.ok ? outline.count : 0} 个顶点）。`
+          : `色散光束已开启但没有可见光路：${beamNote()}`
+      );
+    }
     if (!gpu) return;
     if (meshGeometry) {
       meshGeometry.destroy();
@@ -510,7 +527,8 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
       backgroundEffect.set({
         background: {
           mode: modeValue,
-          transparent: state.transparent ? 1 : 0,
+          // 背景目标始终保留当前背景，供玻璃折射 / 反射采样；透明开关只在 present 里扣掉背景 alpha。
+          transparent: 0,
           color: srgbToLinear(state.bgColor),
           repeat: [repeatX, repeatY],
           offset: [offsetX, offsetY]
@@ -527,7 +545,10 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
       presentEffect.set({
         present: {
           exposure: state.exposure,
-          bloom_strength: beamOn ? PRISM_POSTPROCESS.bloomStrength : 0
+          bloom_strength: beamOn ? PRISM_POSTPROCESS.bloomStrength : 0,
+          transparent: state.transparent ? 1 : 0,
+          // 棚拍是程序化线性光，继续统一 ACES；纯色 / 图片背景保持原始颜色。
+          exact_bg: state.bgMode === "studio" ? 0 : 1
         },
         color_tex: sceneTarget,
         color_samp: bgSampler,
@@ -667,7 +688,7 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
 
       const size = canvasSurface.size;
       targetSize = [Math.max(1, size[0]), Math.max(1, size[1])];
-      sceneTarget = target(gpu, { size: targetSize, format: "rgba16float", depth: true });
+      sceneTarget = target(gpu, { size: targetSize, format: "rgba16float", depth: true, msaa: true });
       backgroundTarget = target(gpu, { size: targetSize, format: "rgba16float" });
       backTarget = target(gpu, { size: targetSize, format: "rgba16float", depth: true, colors: [{ format: "rgba16float" }, { format: "rgba16float" }] });
       // 背面界面着色独立成一张带深度的目标：最近背面片元胜出，正面通道再把它与
@@ -810,7 +831,8 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
       ctx.putImageData(image, 0, 0);
       const blob = await new Promise((resolve) => scratch.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("PNG 编码失败");
-      const filename = `svg3d-${state.preset}-${timestamp()}.png`;
+      // 同一秒内连续导出 1× / 2× 时仅靠秒级时间戳会重名并覆盖上一份文件；追加会话内递增序号。
+      const filename = `svg3d-${state.preset}-${timestamp()}-${String(exports + 1).padStart(3, "0")}.png`;
       download(blob, filename);
       exports += 1;
       status(`已导出 ${width}×${height} PNG${state.transparent ? "（透明背景）" : ""} · ${filename}`);
@@ -1124,6 +1146,10 @@ export function createRenderTab({ canvas, els, onStatus, onReady, onUnavailable 
     },
     dispose() {
       disposed = true;
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       try {

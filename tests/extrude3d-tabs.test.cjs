@@ -292,7 +292,8 @@ test("玻璃背面贡献进入正面透射：背面反射独立成目标，scene
   // 光束不再整体贴在模型之上：present 只在轮廓之外叠加。
   const presentWgsl = read("tools/extrude3d/shaders/present.wgsl");
   assert.match(presentWgsl, /\(1\.0 - scene_alpha\)/);
-  assert.match(presentWgsl, /scene\.rgb \* scene_alpha/);
+  // sceneTarget 开启 MSAA 后解析结果已是预乘色（rgb × 覆盖率），用 alpha 反算直通色再色调映射。
+  assert.match(presentWgsl, /let scene_straight = scene\.rgb \/ max\(scene_alpha, 0\.0001\);/);
   // 不引入 raymarch / SDF / 第二套引擎（注释里的否定说明不算实现）。
   const glassCode = (glassBackWgsl + glass).replace(/\/\/[^\n]*/g, "");
   assert.ok(
@@ -323,8 +324,9 @@ test("回归：背面不再写进 sceneTarget，光束不再整体盖在模型�
   assert.ok(scenePass, "找不到 sceneTarget 绘制趟");
   assert.ok(!/glassBackDraw/.test(scenePass[0]), "sceneTarget 趟不得再绘制背面");
   const presentWgsl = read("tools/extrude3d/shaders/present.wgsl");
-  assert.ok(!/premultiplied = scene\.rgb \+ beam/.test(presentWgsl), "光束不得再无条件盖在模型之上");
-  assert.match(presentWgsl, /scene\.rgb \* scene_alpha \+ beam/);
+  // 光束先乘 (1 - scene_alpha) 只留在轮廓之外；HDR 合成不再二次乘模型覆盖率（MSAA 解析已预乘）。
+  assert.match(presentWgsl, /premultiplied = scene\.rgb \+ beam \+ bg\.rgb \* bg_alpha \* \(1\.0 - lit_alpha\);/);
+  assert.ok(!/scene\.rgb \* scene_alpha \+ beam/.test(presentWgsl), "MSAA 解析后的 scene.rgb 已是预乘色，不得二次乘覆盖率");
   // 正面玻璃保持 alpha=1：present 的 over 合成不会重影，透明导出只由模型覆盖度决定。
   assert.match(read("tools/extrude3d/shaders/glass.wgsl"), /return vec4f\(mix\(transmitted, reflection, fresnel\), 1\.0\)/);
   // 正面在轮廓内采样同一张光束贴图（内部透射），关闭时绑定黑色 1×1 贴图。
@@ -474,4 +476,46 @@ test("构建产物：extrude3d 分块含 WGSL 且不含旧材质预设库", () =
   assert.ok(/fn fs_main/.test(bundle), "构建产物未包含 WGSL 着色器");
   assert.ok(!/materialPresets|MATERIAL_UI|MATERIAL_LIB/.test(bundle), "构建产物仍含旧材质预设库");
   assert.ok(!/fn trace_cube_exit/.test(bundle), "构建产物仍含写死立方体的透射实现");
+});
+
+
+/* ------------------------------------------------- 纯白背景与透明边缘 */
+
+test("纯色 / 图片背景保持原色（纯白导出 #ffffff），sceneTarget 4× MSAA 只提供边缘覆盖率", () => {
+  const present = read("tools/extrude3d/shaders/present.wgsl");
+  assert.match(present, /exact_bg: f32/);
+  // 背景单独映射：纯色 / 图片直接 linear_to_srgb（线性 1 → 255），棚拍仍走 ACES + 曝光。
+  assert.match(present, /select\(tonemap_aces\(bg_linear \* present\.exposure\), bg_linear, present\.exact_bg > 0\.5\)/);
+  assert.match(present, /let out_rgb = model_mapped \* scene_alpha \+ bg_mapped \* bg_alpha \* \(1\.0 - scene_alpha\);/);
+  assert.match(renderJs, /exact_bg: state\.bgMode === "studio" \? 0 : 1/);
+  // 4× MSAA 场景目标：边缘 alpha 为覆盖率而不再是 0/255 二值。
+  assert.match(renderJs, /sceneTarget = target\(gpu, \{ size: targetSize, format: "rgba16float", depth: true, msaa: true \}\);/);
+  const aces = (x) => Math.min(1, Math.max(0, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)));
+  const srgb = (x) => (x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+  assert.ok(srgb(aces(1)) < 0.93, "旧整帧 ACES 会把纯白压到约 232/255");
+  assert.equal(Math.round(srgb(1) * 255), 255, "纯色 / 图片背景直通 sRGB 后纯白应为 255");
+  // 光束开启时：不透明纯色 / 图片背景仍走 exact_bg，模型与光束分别映射后叠加，不能退回整帧 ACES。
+  assert.match(present, /present\.exact_bg > 0\.5 && present\.transparent < 0\.5/);
+  assert.match(present, /let beam_mapped = linear_to_srgb\(tonemap_aces\(beam \* present\.exposure\)\);/);
+  assert.match(present, /\(bg_mapped \+ beam_mapped\) \* bg_alpha_exact \* \(1\.0 - scene_alpha\)/);
+});
+
+
+/* ------------------------------------------------- A7 收起 / 展开 */
+
+test("A7 收起展开：顶栏按钮只隐藏 / 显示两侧检查器，不重置视口、相机或参数状态", () => {
+  assert.match(html, /id="toggle-panels"[^>]*aria-expanded="true"[^>]*aria-controls="panel-model panel-render"[^>]*>收起面板</);
+  assert.match(html, /<main class="il-main" id="workspace-main">/);
+  const styleCss = read("tools/extrude3d/style.css");
+  assert.match(styleCss, /\.il-main\.panels-collapsed \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(styleCss, /\.il-main\.panels-collapsed \.il-panel \{ display: none; \}/);
+  const mainJs = read("tools/extrude3d/main.js");
+  assert.match(mainJs, /setPanelsCollapsed\(!els\.workspaceMain\.classList\.contains\("panels-collapsed"\)\)/);
+  assert.match(mainJs, /els\.togglePanels\.setAttribute\("aria-expanded", String\(!collapsed\)\)/);
+  assert.match(mainJs, /els\.togglePanels\.textContent = collapsed \? "展开面板" : "收起面板"/);
+  const fnStart = mainJs.indexOf("function setPanelsCollapsed");
+  const fnEnd = mainJs.indexOf("if (els.togglePanels)", fnStart);
+  assert.ok(fnStart >= 0 && fnEnd > fnStart, "找不到 setPanelsCollapsed 实现");
+  const body = mainJs.slice(fnStart, fnEnd);
+  assert.ok(!/render\.|modeling\.|setViewport|gpuReady|resetView/.test(body), "收起 / 展开不得触发渲染或重置相机 / 状态");
 });

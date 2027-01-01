@@ -19,12 +19,15 @@
   <div class="il-head-title">
     <b>SVG 转 3D</b>
   </div>
-  <div class="il-head-meta">
-    <i></i>本地处理 · 素材不上传
+  <div class="il-head-actions">
+    <button id="toggle-panels" type="button" aria-expanded="true" aria-controls="panel-model panel-render">收起面板</button>
+    <div class="il-head-meta">
+      <i></i>本地处理 · 素材不上传
+    </div>
   </div>
 </header>
 
-<main class="il-main">
+<main class="il-main" id="workspace-main">
 
   <aside class="il-panel" id="panel-model" data-catscope aria-label="建模设置">
 
@@ -228,7 +231,7 @@
         <input id="render-exposure" type="range" min="0.2" max="2" step="0.05" value="1">
         <p class="il-help">
           灯光是白色主光 + 页面内实时生成的程序化棚拍环境（上亮下暗墙面与两盏柔光箱），不联网加载任何贴图；
-          环境反射控制金属 / 塑料的反射强度，曝光在合成阶段统一施加。
+          环境反射控制金属 / 塑料的反射强度；曝光作用于模型、棚拍与光束，纯色 / 图片背景保持原色。
         </p>
       </section>
 
@@ -272,6 +275,7 @@
           上传图片会自动切到图片模式，移除后回到纯色。支持 PNG / JPEG / WebP，文件不超过 10 MiB、单边不超过 4096 像素。
         </p>
         <label class="il-check"><input id="render-transparent" type="checkbox">透明背景（导出带透明通道的 PNG）</label>
+        <p class="il-help" id="render-transparent-note">透明导出不包含背景像素；玻璃折射会使用当前背景环境并写进模型，放到新背景上不会自动重算。</p>
       </section>
 
     </section>

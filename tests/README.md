@@ -2,9 +2,16 @@
 
 ## 分工
 
-本批次约定：**浏览器验收统一由 Codex 执行**，实现侧（DSH）不再自行启动 Chrome / Puppeteer / 截图 / 封面抓取。
+用户指定的执行者可在授权范围内自行运行浏览器验收。下方旧批次分工仅作历史记录。
 因此 `tests/smoke.mjs`、`tests/harness.mjs`、`scripts/capture-covers.mjs` 默认**关闭**，
 未显式开启时会打印提示并以退出码 `2` 结束（不会被误判为「测试通过」）。
+
+> 2026-12-15 验收后修复（DSH 实现侧；浏览器 / GPU 待 Codex）：
+> `present.wgsl` 纯色 / 图片背景绕过 ACES（`exact_bg`）、`sceneTarget` 4× MSAA 与 MSAA 预乘解析；
+> 顶栏 `#toggle-panels` 切换 `.il-main.panels-collapsed` 收起 / 展开两侧检查器（A7）。
+> `tests/extrude3d-tabs.test.cjs` 更新预乘 / 光束断言并新增纯白 + MSAA、A7 收起展开 2 项；
+> `tests/extrude3d-pipeline.test.mjs` 补 `exact_bg` 与 MSAA 目标。只跑 `npm test`（Node 93/93 + 静态 65/65）、
+> `npm run build`、`git diff --check`，未启动浏览器。
 
 Node 单测与构建不受影响：
 
@@ -235,3 +242,11 @@ SVG立体保持可访问；3D 扩展冻结仅针对当时批次，本轮用户�
 `node --test tests/knit-text.test.mjs`：5 项，覆盖中英文/组合字符换行、长文本和大量换行适配、固定种子、法线及遮蔽。
 `IMAGELAB_BROWSER_TESTS=on npm run smoke -- knit-text home`：17 + 125 项真实 Chrome 检查通过，包含输入、参数像素变化、空闲停绘、两档 PNG 导出、1× 导出预览像素一致、手机布局、无跨源请求。
 新增真实封面由工具默认 PNG 导出取得；首页当前 19 = 14 内置 + 5 外链。
+
+
+## 2026-12-15 · 3D 工作台 V2 测试
+
+- `npm test`：Node **99** 项（新增 `tests/studio3d-core.test.mjs` 6 项：材质表、动画姿态、导出尺寸、视频帧数、官方组件 / 依赖 / 许可、导出边界）与 `scripts/check.mjs` **67** 项静态检查。
+- `IMAGELAB_BROWSER_TESTS=on npm run smoke -- studio3d`：正式 11 项真实 WebGPU smoke（首屏、对象、10 材质真实预览、材质切换、文本与撤销、动效、1080² PNG、0 错误）。
+- 经典 `npm run smoke -- extrude3d` 108/108 与 `home` 125/125 保持通过。
+- 目标模式 V2 的六轮自验脚本与证据位于 `03_WORKSPACE/3d-studio-v2/20261215-143000/`（不进 npm test；涉及真实 GPU / 下载，按需单独运行）。

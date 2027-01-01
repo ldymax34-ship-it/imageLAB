@@ -20,7 +20,8 @@ imageLAB 只做开源方案的整合：页面外壳、入口连接、参数映�
 | `three` | 0.186.1（锁定） | MIT | 3D 诊断预览、SVG 加载、挤出几何、`OrbitControls`、`RoundedBoxGeometry`、`mergeGeometries`；以及 `addons/effects/AsciiEffect` 字符化 | https://github.com/mrdoob/three.js |
 | `@visant/extrude3d` | 0.1.0（锁定） | MIT | SVG → 挤出几何（解析 / 尺寸 / 挤出参数 / 平滑法线 / 三平面 UV）；**不再使用其材质预设库** | https://github.com/pedrojaques99/visantlabs-os （子包 `packages/extrude3d`） |
 | `@paper-design/shaders` | 0.0.81（锁定） | Apache-2.0 + NOTICE | WebGL2 着色器（液态金属、动态背景、半调等） | https://github.com/paper-design/shaders |
-| `vgpu` | 0.6.0（锁定） | MIT | SVG 转 3D「渲染」页签的 WebGPU 渲染：`init` / `surface` / `target` / `draw` / `effect` / `frame` / `sampler` / `texture` / `geometry`；PBR 与透射 WGSL 由官方 MIT 示例最小改写 | https://github.com/vercel-labs/vgpu |
+| `vgpu` | 0.6.0（锁定） | MIT | 经典 SVG 转 3D 单图工作台的 WebGPU 渲染（精细玻璃 / 色散光束）；新 3D 工作台不引用 | https://github.com/vercel-labs/vgpu |
+| `mediabunny` | 1.66.7（锁定） | MPL-2.0 | 3D 工作台浏览器内 MP4 / WebM 封装与 WebCodecs 视频编码（动态加载）；不用于其他工具 | https://github.com/Vanilagy/mediabunny |
 
 > `vgpu@0.6.0` 是官方 npm 主包（MIT），其 `@vgpu/adapter-node` 会传递引入 Node 端 Dawn 绑定
 > `webgpu@0.4.0`（仅用于 `vgpu/node` 无头渲染）。本工具**只使用浏览器入口** `import ... from "vgpu"`，
@@ -261,3 +262,15 @@ imageLAB 只做开源方案的整合：页面外壳、入口连接、参数映�
 
 **整包对外许可尚未选定**：本项目不擅自替权利人选择许可证（例如不默认套用 MIT）。
 在权利人明确指定之前，请把本仓库视为「保留所有权利」。
+
+
+## 3D 工作台 V2 素材（2026-12-15，CC0）
+
+- `tools/studio3d/assets/textures/fabric_pattern_05_*_1k.jpg`：Poly Haven「Fabric Pattern 05」，作者 Rob Tuytel，许可 CC0；来源页 https://polyhaven.com/a/fabric_pattern_05 ，API `https://api.polyhaven.com/files/fabric_pattern_05`。
+- `tools/studio3d/assets/textures/rusty_metal_02_*_1k.jpg`：Poly Haven「Rusty Metal 02」，作者 Rob Tuytel，许可 CC0；来源页 https://polyhaven.com/a/rusty_metal_02 ，API `https://api.polyhaven.com/files/rusty_metal_02`。
+- 文件哈希、下载日期与逐文件用途见 `tools/studio3d/assets/textures/SOURCES.md` 与 `SHA256SUMS.txt`。字体仍使用既有站酷庆科黄油体（OFL），用户上传字体只在浏览器内存解析，不写入 GLB。Mediabunny 许可原文见 `third-party-licenses/mediabunny-LICENSE.txt`。
+
+
+### 2026-12-15 · V3 许可补充
+
+V3 未新增第三方依赖：沿用 `three@0.186.1`（MIT）、`@visant/extrude3d@0.1.0`（MIT）、`mediabunny@1.66.7`（MPL-2.0）与既有 Poly Haven CC0 贴图（见 `tools/studio3d/assets/textures/SOURCES.md`）。未引入 Web Awesome / Lucide（使用原生控件与文字图标）。`RectAreaLightTexturesLib` / `RectAreaLightHelper` 随 three 分发（MIT，见 `third-party-licenses/three-LICENSE.txt`）。

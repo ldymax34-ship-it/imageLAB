@@ -17,15 +17,15 @@
 window.IMAGELAB_TOOLS = [
   {
     id: "extrude3d",
-    name: "SVG 转 3D",
-    en: "Extrude 3D",
+    name: "3D 工作台",
+    en: "3D Studio",
     cat: "三维与立体",
-    href: "tools/extrude3d/index.html",
+    href: "tools/studio3d/index.html",
     cover: "assets/covers/extrude3d.png",
     // 本条目单独换新 query：SVG 转 3D 的封面由验收方（Codex）从本地真实渲染重新生成后覆盖同名 PNG，
     // 换 query 避免首页命中旧封面缓存；其余条目保持原 coverQuery 不变。
-    coverQuery: "20261016-glass",
-    keywords: "三维 立体 3d svg 挤出 倒角 材质 金属 玻璃 extrude",
+    coverQuery: "20261215-studio3d-v3",
+    keywords: "三维 立体 3d 工作台 文字 svg 挤出 倒角 材质 金属 玻璃 拉丝 织物 动画 glb 视频 mp4 webm studio",
   },
   {
     id: "shaders-logo",

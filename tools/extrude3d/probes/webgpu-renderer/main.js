@@ -44,14 +44,13 @@ const controls = new OrbitControls(camera, canvas);
 let ready = false;
 let objectsGroup = null;
 let pmrem = null;
-let frameTimes = [];
-let lastFrame = 0;
-let benchEnd = 0;
 let lastPng = null;
 let selected = null;
 let transformControls = null;
 let transformHelper = null;
 let objectSerial = 0;
+let exportSerial = 0;
+let exporting = false;
 let pointerDown = null;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -100,15 +99,35 @@ function addObject({ atIndex = null, preset = $("preset").value } = {}) {
   const mesh = new THREE.Mesh(makeGeometry(index % 2), materialFor(preset));
   mesh.userData.name = `对象 ${objectSerial + 1}`;
   objectSerial += 1;
-  const count = objectsGroup.children.length;
-  if (count === 0) {
-    mesh.position.set(0, 0, 0);
-  } else {
-    mesh.position.set(count % 2 === 0 ? 1.35 : -1.35, count % 3 === 0 ? 0.35 : -0.15, 0);
-    mesh.rotation.y = count % 2 === 0 ? 0.3 : -0.35;
-  }
   objectsGroup.add(mesh);
+  layoutObjects();
   return mesh;
+}
+
+/** 1 / 2 个对象沿用原有构图；3 个以上排成网格，避免旧公式让第 5/6/8 个对象完全重叠。 */
+function layoutObjects() {
+  if (!objectsGroup) return;
+  const meshes = objectsGroup.children;
+  const count = meshes.length;
+  meshes.forEach((mesh, index) => {
+    if (count === 1) {
+      mesh.position.set(0, 0, 0);
+      mesh.scale.setScalar(1);
+      mesh.rotation.set(0, 0, 0);
+    } else if (count === 2) {
+      mesh.position.set(index === 0 ? -1.45 : 1.35, index === 0 ? 0.1 : -0.15, 0);
+      mesh.scale.setScalar(index === 0 ? 0.9 : 1);
+      mesh.rotation.set(0, index === 0 ? -0.35 : 0.3, 0);
+    } else {
+      const columns = 4;
+      const rows = Math.ceil(count / columns);
+      const column = index % columns;
+      const row = Math.floor(index / columns);
+      mesh.position.set((column - (columns - 1) / 2) * 1.55, ((rows - 1) / 2 - row) * 1.45, 0);
+      mesh.scale.setScalar(0.33);
+      mesh.rotation.set(row % 2 ? 0.08 : -0.08, column % 2 ? 0.35 : -0.35, 0);
+    }
+  });
 }
 
 function rebuildObjects() {
@@ -119,15 +138,9 @@ function rebuildObjects() {
   objectSerial = 0;
   const count = Number($("objects").value) || 1;
   for (let i = 0; i < count; i += 1) {
-    const mesh = addObject({ atIndex: i, preset: $("preset").value });
-    if (count === 1) {
-      mesh.position.set(0, 0, 0);
-    } else {
-      mesh.position.set(i === 0 ? -1.45 : 1.35, i === 0 ? 0.1 : -0.15, 0);
-      mesh.scale.setScalar(i === 0 ? 0.9 : 1);
-      mesh.rotation.y = i === 0 ? -0.35 : 0.3;
-    }
+    addObject({ atIndex: i, preset: $("preset").value });
   }
+  layoutObjects();
   renderOnce();
 }
 
@@ -180,7 +193,14 @@ function renderOnce() {
 function resetView() {
   camera.position.set(4.2, 3.0, 6.6);
   controls.target.set(0, 0, 0);
+  // OrbitControls 的阻尼惯性会在重置后继续改写机位；关闭阻尼 update 一次可清空残余增量。
+  const damping = controls.enableDamping;
+  controls.enableDamping = false;
   controls.update();
+  camera.position.set(4.2, 3.0, 6.6);
+  controls.target.set(0, 0, 0);
+  controls.update();
+  controls.enableDamping = damping;
   renderOnce();
 }
 
@@ -194,56 +214,112 @@ function downloadBlob(blob, name) {
 }
 
 async function exportPng() {
-  if (!ready) return null;
+  if (!ready || exporting) return null;
   const width = Math.max(1, canvas.width);
   const height = Math.max(1, canvas.height);
+  const transparent = $("transparent").checked;
   const target = new THREE.RenderTarget(width, height, {
     type: THREE.UnsignedByteType,
     format: THREE.RGBAFormat,
     colorSpace: THREE.SRGBColorSpace,
     samples: 4
   });
+  const helperWasVisible = transformHelper ? transformHelper.visible : false;
+  const controlsWereEnabled = controls.enabled;
+  const transformWasEnabled = transformControls ? transformControls.enabled : false;
+  // 导出期间冻结相机 / gizmo，并隐藏编辑辅助轴，保证导出帧不含 UI 且与当前机位一致。
+  exporting = true;
+  controls.enabled = false;
+  if (transformControls) transformControls.enabled = false;
+  if (transformHelper) transformHelper.visible = false;
   try {
     const oldTarget = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
     renderer.setRenderTarget(oldTarget);
-    const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height);
-    const bytes = pixels instanceof Uint8Array ? pixels : new Uint8Array(pixels.buffer);
-    if (bytes.length < width * height * 4) throw new Error(`读回长度不足：${bytes.length}`);
+    const raw = await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height);
+    const pixels = raw instanceof Uint8Array ? raw : new Uint8Array(raw.buffer, raw.byteOffset || 0, raw.byteLength);
+    if (pixels.length < width * height * 4) throw new Error(`读回长度不足：${pixels.length}`);
+    // WebGPU readback 按 256 字节行对齐，且末行不补 padding：1090×4=4360 时整图长度为
+    // (height-1)×4608 + 4360，不能靠 len/height 或 len%height 猜测；WebGL2 仍可能是紧密行。
+    const alignedRowPitch = Math.ceil((width * 4) / 256) * 256;
+    const paddedMinLength = (height - 1) * alignedRowPitch + width * 4;
+    const rowPitch = alignedRowPitch !== width * 4 && pixels.length >= paddedMinLength && pixels.length < alignedRowPitch * height + 256
+      ? alignedRowPitch
+      : width * 4;
+    if (rowPitch < width * 4 || (height - 1) * rowPitch + width * 4 > pixels.length) {
+      throw new Error(`读回行步长非法：${rowPitch}，长度 ${pixels.length}`);
+    }
     const scratch = document.createElement("canvas");
     scratch.width = width;
     scratch.height = height;
     const ctx = scratch.getContext("2d");
     const image = ctx.createImageData(width, height);
+    // WebGPU readback 已是自上而下；WebGL2 readRenderTargetPixelsAsync 仍以左下为原点。
+    const flipY = !!(renderer.backend && renderer.backend.isWebGLBackend);
     for (let y = 0; y < height; y += 1) {
-      const src = (height - 1 - y) * width * 4;
+      const src = (flipY ? height - 1 - y : y) * rowPitch;
       const dst = y * width * 4;
-      image.data.set(bytes.subarray(src, src + width * 4), dst);
+      for (let x = 0; x < width; x += 1) {
+        const s = src + x * 4;
+        const d = dst + x * 4;
+        let a = pixels[s + 3];
+        let r = pixels[s];
+        let g = pixels[s + 1];
+        let b = pixels[s + 2];
+        if (transparent) {
+          // WebGPURenderer 的透明输出按预乘 alpha 写回；PNG 需要直通 alpha。
+          if (a > 0 && a < 255) {
+            const inv = 255 / a;
+            r = Math.min(255, Math.round(r * inv));
+            g = Math.min(255, Math.round(g * inv));
+            b = Math.min(255, Math.round(b * inv));
+          }
+        } else {
+          a = 255;
+        }
+        image.data[d] = r;
+        image.data[d + 1] = g;
+        image.data[d + 2] = b;
+        image.data[d + 3] = a;
+      }
     }
     ctx.putImageData(image, 0, 0);
     const blob = await new Promise((resolve) => scratch.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("PNG 编码失败");
     lastPng = blob;
-    downloadBlob(blob, `c1-probe-${$("preset").value}-${width}x${height}.png`);
+    exportSerial += 1;
+    const stamp = Date.now();
+    downloadBlob(blob, `c1-probe-${$("preset").value}-${width}x${height}-${stamp}-${String(exportSerial).padStart(3, "0")}.png`);
     return blob;
   } finally {
+    exporting = false;
+    if (transformHelper) transformHelper.visible = helperWasVisible;
+    controls.enabled = controlsWereEnabled;
+    if (transformControls) transformControls.enabled = transformWasEnabled;
     target.dispose();
   }
 }
 
 async function benchmark(seconds = 10) {
   if (!ready) return null;
-  frameTimes = [];
-  lastFrame = performance.now();
-  benchEnd = performance.now() + seconds * 1000;
+  // 基准期间每帧都真实 renderer.render，而不是只统计空闲 rAF 节拍。
+  const samples = [];
+  let last = performance.now();
+  const endAt = last + seconds * 1000;
   await new Promise((resolve) => {
-    const stop = () => (performance.now() >= benchEnd ? resolve() : requestAnimationFrame(stop));
-    requestAnimationFrame(stop);
+    const step = (now) => {
+      samples.push(now - last);
+      last = now;
+      renderOnce();
+      if (now < endAt) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
   });
-  const sorted = [...frameTimes].sort((a, b) => a - b);
+  const sorted = samples.slice(1).sort((a, b) => a - b);
   const pick = (q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] || 0;
-  return { frames: sorted.length, medianMs: pick(0.5), p95Ms: pick(0.95) };
+  return { frames: sorted.length, medianMs: pick(0.5), p95Ms: pick(0.95), renders: sorted.length };
 }
 
 async function init() {
@@ -275,6 +351,7 @@ async function init() {
     }
     renderOnce();
   });
+  transformControls.addEventListener("change", renderOnce);
   transformHelper = transformControls.getHelper();
   scene.add(transformHelper);
   resetView();
@@ -284,14 +361,10 @@ async function init() {
   scene.add(objectsGroup);
   rebuildObjects();
   applyTransparency();
-  renderer.setAnimationLoop((time) => {
+  renderer.setAnimationLoop(() => {
     if (!ready) return;
-    if (benchEnd && time <= benchEnd) {
-      if (lastFrame) frameTimes.push(time - lastFrame);
-      lastFrame = time;
-    } else if (benchEnd) {
-      benchEnd = 0;
-    }
+    // 导出读回期间冻结 OrbitControls 阻尼，否则相机在导出 Promise 完成前仍会漂移。
+    if (exporting) return;
     const changed = controls.update();
     if (changed) renderer.render(scene, camera);
   });
@@ -308,9 +381,21 @@ $("preset").addEventListener("change", applyPresetToSelection);
 $("objects").addEventListener("change", rebuildObjects);
 $("transparent").addEventListener("change", applyTransparency);
 $("reset").addEventListener("click", resetView);
-$("mode-translate").addEventListener("click", () => transformControls && transformControls.setMode("translate"));
-$("mode-rotate").addEventListener("click", () => transformControls && transformControls.setMode("rotate"));
-$("mode-scale").addEventListener("click", () => transformControls && transformControls.setMode("scale"));
+$("mode-translate").addEventListener("click", () => {
+  if (!transformControls) return;
+  transformControls.setMode("translate");
+  renderOnce();
+});
+$("mode-rotate").addEventListener("click", () => {
+  if (!transformControls) return;
+  transformControls.setMode("rotate");
+  renderOnce();
+});
+$("mode-scale").addEventListener("click", () => {
+  if (!transformControls) return;
+  transformControls.setMode("scale");
+  renderOnce();
+});
 $("add-object").addEventListener("click", () => {
   const mesh = addObject();
   if (mesh) selectObject(mesh);

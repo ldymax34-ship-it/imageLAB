@@ -6,7 +6,25 @@
 
 一个**纯静态、纯前端**的图像设计工具箱：首页 `index.html` + `tools/<id>/` 下的独立工具网页。
 
-> **2026-12-15 当前 3D 架构**：`tools/extrude3d` 已改为单工作区——左侧导入 / 几何 / 文字，中央成品视口，右侧材质 / 灯光 / 背景 / 输出；旧的建模 / 渲染主页签已移除，灰模只作临时诊断与 WebGPU 不可用时的回退，缺 WebGPU 时成品导出保持禁用。B1 材质可视卡片与 B2 本地文字建模已接入；C1/C2 隔离探针位于 `tools/extrude3d/probes/webgpu-renderer/`，D 阶段决策见 [3D_STUDIO_BCD_2026-12-15.md](../../../02_OUTPUT/docs/3D_STUDIO_BCD_2026-12-15.md)。实现侧 Node 自检通过；真实浏览器 / GPU 验收仍待 Codex 独立执行。
+> **3D 工作台 V3** 已接入首页。打开「3D 工作台」即可看到银铬 FORM 字样。可在同一场景编辑文字、SVG 和立方体，选择 10 种材质、切换 4 套布光预设，或手动调整面光和平行光。支持导出 PNG、GLB、MP4 和 WebM。经典版的精细玻璃与色散光束仍可从 `tools/extrude3d/index.html` 打开。
+>
+> V3 修复了文字和 SVG 上下颠倒的问题，支持双击改字、折叠对象列表和按 H 隐藏浮层。版本记录和验证范围见 [CHANGELOG.md](CHANGELOG.md)。
+
+<details>
+<summary>早期版本和验收记录（报告路径仅供本地查阅）</summary>
+
+> **3D 工作台 V2（2026-12-15 目标模式交付，上一轮）**：`tools/studio3d/index.html` 为新正式入口（首页原“SVG 转 3D”卡片改名“3D 工作台”）；全屏浮层工作台、默认「设计 A08」立体字、对象添加 / 复制 / 重命名 / 显隐 / 删除 / 独立材质 / 变换 / 撤销重做、10 种真实材质（7 原有 + 拉丝金属 / 磨损金属 / 织物，CC0 贴图）、三套灯光、棚拍 / 纯色 / 图片背景、旋转 / 轻摆 / 呼吸动效、PNG / GLB / MP4 / WebM 导出与取消。验证（Chrome 156 + Apple M5 Pro，真实 WebGPU / WebGL2）：Node **99/99** + 静态 **67/67**、build、`studio3d` smoke **11/11**、`home` **125/125**、经典 `extrude3d` **108/108**；自验 `accept` 15/15、`interaction` 24/24、`visual` 11/11、`exports` 10/10、`edge` 10/10、`round4` 4/4、GLB 回读重渲染；MP4 / WebM 各 90 帧 3s 30fps 并实际解码。证据见 V2 六轮自验（本地 `03_WORKSPACE/3d-studio-v2/20261215-143000/ROUNDS.md`） 与 V2 交付记录（本地 `../../docs/3D_STUDIO_V2_DELIVERY.md`）。**未完成**：旧 vgpu 精细玻璃 / 屏幕空间色散光束未融合进新工作台同一场景（经典入口保留）；G1–G8 原文未列明细，按章节自定口径；审美判断待用户；旧探针 C1-05 / 光束对比 / C2 布局副作用仍是历史状态。
+>
+> **2026-12-15 当前 3D 架构**：`tools/extrude3d` 已改为单工作区——左侧导入 / 几何 / 文字，中央成品视口，右侧材质 / 灯光 / 背景 / 输出；旧的建模 / 渲染主页签已移除，灰模只作临时诊断与 WebGPU 不可用时的回退，缺 WebGPU 时成品导出保持禁用。B1 材质可视卡片与 B2 本地文字建模已接入；C1/C2 隔离探针位于 `tools/extrude3d/probes/webgpu-renderer/`，D 阶段决策见 3D_STUDIO_BCD_2026-12-15.md（本地 `../../../02_OUTPUT/docs/3D_STUDIO_BCD_2026-12-15.md`）。
+>
+> **验收后修复（2026-12-15，DSH 自检，待 Codex 实机复验）**：纯色 / 图片背景绕过整帧 ACES，纯白导出目标 #ffffff；`sceneTarget` 4× MSAA，透明 PNG 边缘得到覆盖率 alpha；顶栏新增「收起面板 / 展开面板」满足 A7 收起展开（`aria-expanded` 同步）。Node 93/93、静态 65/65、build 通过；真实 Chrome / WebGPU 像素与交互尚未复跑，详见 [CHANGELOG.md](CHANGELOG.md) 顶部。
+>
+> **重新验收（2026-12-15，最终代码）**：上一轮后代码新增 A7 收起 / 展开、纯白 / 图片背景 `exact_bg`、4× MSAA 透明边缘；重新验收发现并修复「纯白 / 图片背景 + 光束整帧 ACES 发灰」P-01。最终 `npm run smoke -- extrude3d` **108/108**、`home` **125/125**、视觉线 **82/82**（A1–A5 60/60 + 新特性 22/22）、交互线 **197 通过 / 0 产品失败 / 4 记录项**；Node **93/93**、静态 **65/65**、探针与生产导出全部通过。证据见 重新验收索引（本地 `03_WORKSPACE/3d-studio-acceptance/20261215-124203-reaccept/ROUNDS.md`）。A 目标（A1–A8，含 A7 收起展开）通过；B2 通过；B1 拉丝 / 织物与同光照预览、C1-05 / 光束对比、C2 生产多对象、D 动画 / GLB / 视频仍未交付，不计通过。
+
+> **七轮真实浏览器 / GPU 验收（2026-12-15；含第六轮独立审查与第七轮收尾复验）**：真实 Chrome + WebGPU/WebGL2（Apple M5 Pro / Metal，非模拟）验收与修复，证据、截图、问题清单与逐轮报告见 3D 验收索引（本地 `03_WORKSPACE/3d-studio-acceptance/20261215-113947/ROUNDS.md`）。最终 `npm run smoke -- extrude3d` **108/108**、`home` **125/125**、视觉线 **60/60**；交互线 **173 通过 / 0 产品失败 / 4 记录项**；探针两后端导出冒烟通过。**已通过实测**：A1–A6、A8、A7 除「收起展开」外子项、B2、生产 PNG 四态、C2 探针交互。**不计通过**：A7「收起展开」（页面无此控件、计划未定义）、B1 拉丝 / 织物与真实同光照预览核对、C1-05 / C1 光束与生产并排对比、C2 生产多对象合入、D 动画 / GLB / 视频。
+
+</details>
+
 内置工具只在本地浏览器里处理素材，不上传；没有数据库、没有账号、没有服务端渲染、也没有运行时远程模型或 API。
 首页另登记 **5 个外部网站入口，只做跳转**（外部网站内容由对方提供，本项目不部署、不复制源码 / 字体 / 素材、
 不 iframe、不引入运行时外部请求；其中 4 个有验收方从公开官网当前页面截取、保存进本仓库的本地 PNG 缩略图，
@@ -16,11 +34,11 @@
 ## 快速开始
 
 ```bash
-npm install          # 安装依赖（three / @visant/extrude3d / @paper-design/shaders / vgpu / vite）
+npm install          # 安装依赖（three / @visant/extrude3d / @paper-design/shaders / vgpu / mediabunny / vite）
 npm run dev          # 开发服务器 http://127.0.0.1:5177
 npm run build        # 构建完整静态产物到 dist/
 npm run serve        # 本地静态服务器打开 dist（http://127.0.0.1:4890）
-npm test             # 纯 Node：83 项 Node 测试（含 SVG 转 3D 单工作区 / 颜色 / 光束 / vgpu 管线）+ scripts/check.mjs 63 项静态检查
+npm test             # 纯 Node：99 项 Node 测试（含 3D 工作台核心 / 经典 SVG 转 3D 单工作区 / 颜色 / 光束 / vgpu 管线）+ scripts/check.mjs 67 项静态检查
 npm run check        # 纯 Node 静态自检（入口、远程资源、字节一致性、许可、清单对齐）
 npm run fixtures     # 重新生成测试素材
 ```
@@ -51,7 +69,8 @@ macOS 用户可以直接双击 **`启动图像实验室.command`**：会自动�
 | `tools/texture/` | 纹理生成器 | `tools/texture/index.html` | 点阵渐变与曲线纹理，参数化无缝图案 | PNG / SVG / 参数 JSON | 已通过浏览器验收 |
 | `tools/pixelit/` | 像素画 | `tools/pixelit/index.html` | 上传图片像素化，像素尺寸 / 调色板 / 灰度 | PNG | 已通过浏览器验收 |
 | `tools/image-to-ascii/` | 字符画 | `tools/image-to-ascii/index.html` | 图片转字符画，保留明暗关系 | PNG | 已通过浏览器验收 |
-| `tools/extrude3d/` | SVG 转 3D | `tools/extrude3d/index.html` | **单工作区**：左侧导入 / 几何用 Three.js 做 SVG 挤出（厚度 / 倒角按最大平面边长百分比、平滑度、原生圆角立方体默认）与中性灰诊断回退；中央成品视口用 vgpu / WebGPU 接收同一份 position / normal / uv / index 网格与**归一化二维外轮廓**，提供 7 个中文材质预设（透明玻璃 / 磨砂玻璃 / 彩色亚克力 / 塑料 / 陶瓷 / 金属 / 镀铬）、**色散范围 / 色彩强度 / 折射变形三个设计师参数（0–200%）**、**「色散光束」开关（白光穿过当前 SVG 模型，含光束方向 / 位置 / 强度）**、棚拍灯光与环境、纯色（黑 / 白快速预设 + 自定义颜色，默认白）/ 棚拍渐变 / 背景图片（居中 cover、1×–3× 缩放、横向 / 纵向平移）、独立镜头；右侧承载材质 / 灯光 / 背景 / 输出 | PNG（成品视口当前帧，可选透明背景） | 2026-12-15 单工作区实现自检通过；A1–A8 浏览器 / GPU 验收待 Codex（历史 91/91 为旧双页签基线） |
+| `tools/studio3d/` | 3D 工作台 | `tools/studio3d/index.html` | **V3 正式入口**：全屏浮层工作台，文字 / SVG / 立方体多对象、TransformControls、独立材质与撤销重做；10 真实材质、四套布光预设与手动布光、棚拍 / 纯色 / 图片背景；旋转 / 轻摆 / 呼吸动效；导出中心（PNG / GLB / MP4 / WebM，含进度 / 取消） | PNG（1×/2×、1:1/16:9/9:16、透明/带底）、GLB、MP4、WebM | 见 [V3 验证记录](CHANGELOG.md) |
+| `tools/extrude3d/` | SVG 转 3D（经典单图） | `tools/extrude3d/index.html` | **单工作区**：左侧导入 / 几何用 Three.js 做 SVG 挤出（厚度 / 倒角按最大平面边长百分比、平滑度、原生圆角立方体默认）与中性灰诊断回退；中央成品视口用 vgpu / WebGPU 接收同一份 position / normal / uv / index 网格与**归一化二维外轮廓**，提供 7 个中文材质预设（透明玻璃 / 磨砂玻璃 / 彩色亚克力 / 塑料 / 陶瓷 / 金属 / 镀铬）、**色散范围 / 色彩强度 / 折射变形三个设计师参数（0–200%）**、**「色散光束」开关（白光穿过当前 SVG 模型，含光束方向 / 位置 / 强度）**、棚拍灯光与环境、纯色（黑 / 白快速预设 + 自定义颜色，默认白）/ 棚拍渐变 / 背景图片（居中 cover、1×–3× 缩放、横向 / 纵向平移）、独立镜头；右侧承载材质 / 灯光 / 背景 / 输出 | PNG（成品视口当前帧，可选透明背景） | 2026-12-15 重新验收通过（`extrude3d` 108/108、视觉 82/82、交互 197 通过 / 0 产品失败；A7 收起展开、纯白背景 255、透明边缘 AA 均实测）；B1 拉丝 / 织物、C1-05 / 光束对比、C2 生产合入、D 动画 / GLB / 视频不计通过（见 重新验收索引（本地 `03_WORKSPACE/3d-studio-acceptance/20261215-124203-reaccept/ROUNDS.md`）） |
 | `tools/image-to-pixel/` | 图片抖动 | `tools/image-to-pixel/index.html` | 像素化 + 7 种抖动 + 数组调色板 | PNG | 已通过浏览器验收（34 项） |
 | `tools/shaders-logo/` | 标志材质 | `tools/shaders-logo/index.html` | 液态金属等着色器 Logo / 图片遮罩 | PNG（单帧） | 已通过浏览器验收（19 项） |
 | `tools/shaders-bg/` | 动态背景 | `tools/shaders-bg/index.html` | 动态背景效果集 | PNG（单帧） | 已通过浏览器验收（8 效果 / 参数 / 单帧 PNG） |

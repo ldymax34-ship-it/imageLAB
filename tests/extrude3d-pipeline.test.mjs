@@ -224,7 +224,7 @@ test("vgpu mock：自定义网格 + 不透明 / 玻璃多趟管线可构建、�
   const gpu = await init();
   try {
     const size = [64, 48];
-    const sceneTarget = target(gpu, { size, format: "rgba16float", depth: true });
+    const sceneTarget = target(gpu, { size, format: "rgba16float", depth: true, msaa: true });
     const backgroundTarget = target(gpu, { size, format: "rgba16float" });
     // 与生产一致：backTarget 双颜色附件（RGB 世界坐标 + RGB 世界法线）。
     const backTarget = target(gpu, { size, format: "rgba16float", depth: true, colors: [{ format: "rgba16float" }, { format: "rgba16float" }] });
@@ -333,7 +333,7 @@ test("vgpu mock：自定义网格 + 不透明 / 玻璃多趟管线可构建、�
         bg_samp: linear
       });
       presentEffect.set({
-        present: { exposure: 1, bloom_strength: 0 },
+        present: { exposure: 1, bloom_strength: 0, transparent: 0, exact_bg: 1 },
         color_tex: sceneTarget,
         color_samp: linear,
         bg_tex: backgroundTarget,

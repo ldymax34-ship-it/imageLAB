@@ -18,7 +18,9 @@ const els = {
   stageModel: $("stage-model"),
   stageRender: $("stage-render"),
   diagnostic: $("render-diagnostic-view"),
-  returnRender: $("model-return-render")
+  returnRender: $("model-return-render"),
+  workspaceMain: $("workspace-main"),
+  togglePanels: $("toggle-panels")
 };
 
 const modelingEls = {
@@ -114,7 +116,8 @@ function setModelError(reason) {
     modelingEls.error.hidden = false;
     modelingEls.error.innerHTML = "";
     const title = document.createElement("b");
-    title.textContent = /文字|字体|轮廓/.test(reason) ? "文字未生成" : "导入被拒绝";
+    // 只有真正来自文字建模流程的错误才叫「文字未生成」；上传含 <text> 的 SVG 仍属导入拒绝。
+    title.textContent = /^(字体|文字|这段文字|请输入文字)/.test(reason) ? "文字未生成" : "导入被拒绝";
     modelingEls.error.appendChild(title);
     modelingEls.error.appendChild(document.createTextNode(reason));
   } else {
@@ -197,6 +200,18 @@ if (els.returnRender) {
   });
 }
 
+function setPanelsCollapsed(collapsed) {
+  if (!els.workspaceMain || !els.togglePanels) return;
+  els.workspaceMain.classList.toggle("panels-collapsed", collapsed);
+  els.togglePanels.setAttribute("aria-expanded", String(!collapsed));
+  els.togglePanels.textContent = collapsed ? "展开面板" : "收起面板";
+}
+if (els.togglePanels) {
+  els.togglePanels.addEventListener("click", () => {
+    setPanelsCollapsed(!els.workspaceMain.classList.contains("panels-collapsed"));
+  });
+}
+
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   if (viewport === "model") modeling.notifyVisible();
@@ -216,6 +231,7 @@ window.__extrude3d = {
   getMesh: () => modeling.getMeshSummary(),
   getMeshSnapshot: () => (modeling.getMeshSnapshot ? modeling.getMeshSnapshot() : null),
   setViewport,
+  setPanelsCollapsed,
   modeling,
   render,
   scene: modeling.scene,

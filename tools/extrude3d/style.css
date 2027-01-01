@@ -61,6 +61,7 @@ code {
 /* ---------- 顶栏 ---------- */
 .il-head {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -72,6 +73,7 @@ code {
 .il-head-title { display: flex; align-items: baseline; gap: 9px; }
 .il-head-title b { font-size: 15px; font-weight: 600; letter-spacing: .04em; }
 .il-head-title span { font-size: 9px; letter-spacing: .18em; color: var(--il-faint); }
+.il-head-actions { display: flex; align-items: center; gap: 12px; }
 .il-head-meta { font-size: 11px; color: var(--il-muted); }
 
 /* ---------- 单工作区：左侧参数 / 中央视口 / 右侧参数 ---------- */
@@ -87,14 +89,19 @@ code {
 
 /* ---------- 布局：悬浮检查器 + 3D 视图，桌面不产生页面滚动 ---------- */
 .il-main {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr) 320px;
   gap: 16px;
   padding: 16px;
   align-items: stretch;
+  overflow: hidden;
 }
+
+/* A7 收起 / 展开：只隐藏两侧检查器，视口占满工作区，参数与相机状态保持不变。 */
+.il-main.panels-collapsed { grid-template-columns: minmax(0, 1fr); }
+.il-main.panels-collapsed .il-panel { display: none; }
 
 .il-stagecol {
   display: flex;
@@ -295,7 +302,7 @@ input[type="range"]:disabled { opacity: .45; cursor: not-allowed; }
 
 @media (max-width: 999.98px) {
   body { height: auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
-  .il-main { display: flex; flex-direction: column; height: auto; gap: 14px; padding: 14px; }
+  .il-main { display: flex; flex: none; flex-direction: column; height: auto; gap: 14px; padding: 14px; overflow: visible; }
   .il-stagecol { order: 0; }
   .il-stage { order: 0; flex: none; padding: 0; }
   .il-view { flex: none; height: 58vh; min-height: 300px; }

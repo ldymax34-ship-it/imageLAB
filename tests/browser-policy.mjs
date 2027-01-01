@@ -1,10 +1,7 @@
 /**
  * 浏览器验收策略开关。
  *
- * 本批次的浏览器验收（Chrome / Puppeteer / 截图 / 封面）**统一交由 Codex 执行**；
- * 实现侧（DSH）不再自行启动浏览器。为避免误启动，浏览器相关入口默认关闭，
- * 只能由执行验收的一方显式打开：
- *
+ * 仅在用户授权测试时显式开启，默认关闭。
  *   IMAGELAB_BROWSER_TESTS=on npm run smoke
  *   IMAGELAB_BROWSER_TESTS=on node scripts/capture-covers.mjs
  *
@@ -18,12 +15,8 @@ export function browserTestsEnabled() {
 }
 
 export const DISABLED_MESSAGE = `
-[浏览器验收已集中到 Codex]
-本批次约定：DSH 侧不再启动 Chrome / Puppeteer / 截图 / 封面抓取。
-请在实现或修复完成后报告：页面 URL、可用控件、导出方式，状态标注为「待 Codex 验收」。
-不要重试本命令，也不要另写脚本启动浏览器。
-
-如你是执行验收的一方，请显式打开：
+[浏览器测试未开启]
+如本轮已获授权，请显式开启浏览器测试：
   ${OPT_IN_ENV}=on <命令>
 `;
 

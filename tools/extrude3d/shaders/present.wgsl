@@ -19,6 +19,8 @@ import { tonemap_aces, linear_to_srgb } from "./common.wgsl";
 struct Present {
   exposure: f32,
   bloom_strength: f32,
+  transparent: f32,
+  exact_bg: f32,
 };
 
 @group(0) @binding(0) var<uniform> present: Present;
@@ -33,7 +35,9 @@ struct Present {
 fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let scene = textureSampleLevel(color_tex, color_samp, uv, 0.0);
   let bg = textureSampleLevel(bg_tex, bg_samp, uv, 0.0);
+  // sceneTarget 开启 4× MSAA：解析后的 RGB 已乘覆盖率，alpha 即边缘覆盖率。
   let scene_alpha = clamp(scene.a, 0.0, 1.0);
+  let scene_straight = scene.rgb / max(scene_alpha, 0.0001);
   // 光束只在模型轮廓之外直接叠加；轮廓内由正面玻璃的透射项负责（避免盖在正面片元上）。
   let beam = max(
     (textureSampleLevel(beam_tex, bg_samp, uv, 0.0).rgb
@@ -42,15 +46,40 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     vec3f(0.0),
   );
 
-  let bg_alpha = clamp(bg.a, 0.0, 1.0);
   let beam_alpha = clamp(max(max(beam.r, beam.g), beam.b), 0.0, 1.0);
+  if (beam_alpha <= 0.0001) {
+    // 无光束时背景与模型分开色调映射再在显示空间合成：纯色 / 图片背景保持原色（纯白导出即 #ffffff），
+    // 模型边缘按 MSAA 覆盖率合成，不会因「整帧 ACES」把背景压灰或出现灰边。
+    let bg_linear = clamp(bg.rgb, vec3f(0.0), vec3f(1.0));
+    let bg_mapped = linear_to_srgb(
+      select(tonemap_aces(bg_linear * present.exposure), bg_linear, present.exact_bg > 0.5)
+    );
+    let bg_alpha = select(clamp(bg.a, 0.0, 1.0), 0.0, present.transparent > 0.5);
+    let model_mapped = linear_to_srgb(tonemap_aces(scene_straight * present.exposure));
+    let out_alpha = clamp(scene_alpha + bg_alpha * (1.0 - scene_alpha), 0.0, 1.0);
+    let out_rgb = model_mapped * scene_alpha + bg_mapped * bg_alpha * (1.0 - scene_alpha);
+    return vec4f(out_rgb, out_alpha);
+  }
+
+  // 有光束时按整帧 HDR 合成再统一曝光 / 色调映射。
+  let bg_alpha = select(clamp(bg.a, 0.0, 1.0), 0.0, present.transparent > 0.5);
   let lit_alpha = clamp(max(scene_alpha, beam_alpha), 0.0, 1.0);
-  // 背景以直通 alpha 输出，「模型 over 背景」得到预乘结果与合成 alpha。
-  // scene.rgb 按直通色处理并乘 scene_alpha：模型片元 alpha=1 时不变，alpha=0 的
-  // 残留像素不会漏进最终颜色（透明导出不出现 alpha=0 的 RGB 污染）。
-  let premultiplied = scene.rgb * scene_alpha + beam + bg.rgb * bg_alpha * (1.0 - lit_alpha);
+  let premultiplied = scene.rgb + beam + bg.rgb * bg_alpha * (1.0 - lit_alpha);
   let alpha = clamp(lit_alpha + bg_alpha * (1.0 - lit_alpha), 0.0, 1.0);
   let straight = premultiplied / max(alpha, 0.0001);
   let mapped = linear_to_srgb(tonemap_aces(straight * present.exposure));
+  if (present.exact_bg > 0.5 && present.transparent < 0.5) {
+    // 纯色 / 图片不透明背景 + 光束：背景保持原色，模型与光束各自映射后叠加；
+    // 避免给光束尾部做整帧 ACES 时把纯白背景压成约 232 灰。亮背景上的加法光按显示空间自然饱和。
+    let bg_linear = clamp(bg.rgb, vec3f(0.0), vec3f(1.0));
+    let bg_mapped = linear_to_srgb(bg_linear);
+    let model_mapped = linear_to_srgb(tonemap_aces(scene_straight * present.exposure));
+    let beam_mapped = linear_to_srgb(tonemap_aces(beam * present.exposure));
+    let bg_alpha_exact = clamp(bg.a, 0.0, 1.0);
+    let out_alpha = clamp(scene_alpha + bg_alpha_exact * (1.0 - scene_alpha), 0.0, 1.0);
+    let out_rgb = model_mapped * scene_alpha
+      + (bg_mapped + beam_mapped) * bg_alpha_exact * (1.0 - scene_alpha);
+    return vec4f(out_rgb, out_alpha);
+  }
   return vec4f(mapped * alpha, alpha);
 }

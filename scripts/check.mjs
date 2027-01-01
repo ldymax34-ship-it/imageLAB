@@ -302,7 +302,8 @@ const REQUIRED_LICENSES = [
   "blakeshao-a-psychos-gd-tool-LICENSE.txt",
   "vgpu-LICENSE.txt",
   "fui-scatter-LICENSE.txt",
-  "fui-scatter-LICENSE-ASSETS.md"
+  "fui-scatter-LICENSE-ASSETS.md",
+  "mediabunny-LICENSE.txt"
 ];
 const missingLic = REQUIRED_LICENSES.filter((f) => !existsSync(resolve(ROOT, "third-party-licenses", f)));
 ok("third-party-licenses 齐备", missingLic.length === 0, missingLic.length ? `缺少 ${missingLic.join(", ")}` : `${REQUIRED_LICENSES.length} 个文件`);
@@ -318,6 +319,7 @@ ok("three 精确锁定 0.186.1", pkg.dependencies.three === "0.186.1", String(pk
 ok("@paper-design/shaders 精确锁定 0.0.81", pkg.dependencies["@paper-design/shaders"] === "0.0.81", String(pkg.dependencies["@paper-design/shaders"]));
 ok("@visant/extrude3d 精确锁定 0.1.0", pkg.dependencies["@visant/extrude3d"] === "0.1.0", String(pkg.dependencies["@visant/extrude3d"]));
 ok("vgpu 精确锁定 0.6.0", pkg.dependencies.vgpu === "0.6.0", String(pkg.dependencies.vgpu));
+ok("mediabunny 精确锁定 1.66.7", pkg.dependencies.mediabunny === "1.66.7", String(pkg.dependencies.mediabunny));
 
 /* ---------- 5b. SVG 转 3D 单工作区约束 ---------- */
 console.log("\n[5b] SVG 转 3D 单工作区（建模 Three / 成品 vgpu）");

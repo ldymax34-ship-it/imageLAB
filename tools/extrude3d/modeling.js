@@ -539,7 +539,11 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
   }
 
   function rebuildSvg() {
-    if (!state.svgText) return;
+    if (!state.svgText) {
+      setError("已拒绝导入：SVG 内容为空，请选择包含轮廓的 SVG 文件。");
+      status("已拒绝当前 SVG（empty）· 画布保留上一次成功模型");
+      return;
+    }
     const guard = inspectSvg(state.svgText);
     if (!guard.ok) {
       setError(guard.reason);
@@ -698,6 +702,25 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
   }
 
   function loadSvg(text, name, { resetView = false } = {}) {
+    if (!String(text ?? "").trim()) {
+      setError("已拒绝导入：SVG 内容为空，请选择包含轮廓的 SVG 文件。");
+      status("已拒绝当前 SVG（empty）· 画布保留上一次成功模型");
+      return;
+    }
+    const previous = {
+      source: state.source,
+      svgText: state.svgText,
+      svgName: state.svgName,
+      labelText: els.name ? els.name.textContent : "",
+      labelTitle: els.name ? els.name.title : "",
+      settings: {
+        depth: state.depth,
+        bevelEnabled: state.bevelEnabled,
+        bevelThickness: state.bevelThickness,
+        bevelSize: state.bevelSize,
+        smoothness: state.smoothness
+      }
+    };
     enterSvgSource();
     state.svgText = text;
     state.svgName = name;
@@ -706,6 +729,19 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
       els.name.title = name;
     }
     rebuild();
+    if (state.lastError) {
+      // 被拒输入不能把标签 / 后续重建源改成失败文件：回滚到上一个成功模型的可编辑状态。
+      state.svgText = previous.svgText;
+      state.svgName = previous.svgName;
+      state.source = previous.source;
+      Object.assign(state, previous.settings);
+      syncGeometryControls();
+      if (els.name) {
+        els.name.textContent = previous.labelText;
+        els.name.title = previous.labelTitle;
+      }
+      return;
+    }
     if (resetView) resetViewpoint();
   }
 
@@ -890,7 +926,8 @@ export function createModelingTab({ els, onMesh, onStatus, onError }) {
           textTimer = 0;
           void applyText();
         } catch (error) {
-          setError(`字体解析失败：${error && error.message ? error.message : String(error)}`);
+          const detail = error && error.message ? error.message : String(error);
+          setError(/^字体解析失败/.test(detail) ? detail : `字体解析失败：${detail}`);
           status("文字未生成 · 字体解析失败 · 画布保留上一次成功模型");
         }
       });
